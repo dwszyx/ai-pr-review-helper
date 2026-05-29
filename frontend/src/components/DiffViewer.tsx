@@ -157,13 +157,13 @@ export default function DiffViewer({ files, risks, suggestions }: Props) {
                 modified={modified}
                 theme="vs-dark"
                 onMount={handleMount}
+                renderSideBySide={viewMode === 'side-by-side'}
                 options={{
                   readOnly: true,
                   minimap: { enabled: false },
                   fontSize: 13,
                   scrollBeyondLastLine: false,
                   padding: { top: 12 },
-                  renderSideBySide: viewMode === 'side-by-side',
                   glyphMargin: true,
                   lineNumbers: 'on',
                 }}
