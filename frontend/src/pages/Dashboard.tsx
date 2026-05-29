@@ -71,7 +71,6 @@ export default function Dashboard({ username }: { username: string }) {
     document.addEventListener('keydown', handler)
     return () => document.removeEventListener('keydown', handler)
   }, [loading, result])
-  const stages = ['正在获取 PR 信息...', '正在读取代码变更...', 'AI 正在分析代码...', '正在生成审查报告...']
 
   const handleSubmit = useCallback(async (req: ReviewRequest) => {
     setState({ loading: true, error: null, result: null })
