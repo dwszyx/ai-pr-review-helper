@@ -29,7 +29,11 @@ function loadJson(key: string, oldKey?: string): KeyEntry[] {
     if (!raw) return []
     const parsed = JSON.parse(raw)
     if (parsed.length === 0) return []
-    if (typeof parsed[0] === 'string') return []
+    if (typeof parsed[0] === 'string') {
+      const converted = parsed.map((k: string) => ({ key: k, provider: '未知' }))
+      localStorage.setItem(key, JSON.stringify(converted))
+      return converted
+    }
     return parsed
   } catch { return [] }
 }
