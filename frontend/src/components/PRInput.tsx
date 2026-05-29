@@ -6,20 +6,21 @@ interface Props {
   loading: boolean
 }
 
-const STORAGE_KEY = 'ai-pr-reviewer-keys'
+const KEYS_STORAGE = 'ai-pr-reviewer-keys'
+const URLS_STORAGE = 'ai-pr-reviewer-urls'
 
-function loadSavedKeys(): string[] {
+function loadJson(key: string): string[] {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY)
+    const raw = localStorage.getItem(key)
     return raw ? JSON.parse(raw) : []
   } catch {
     return []
   }
 }
 
-function saveKeys(keys: string[]) {
-  const unique = [...new Set(keys.filter(Boolean))]
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(unique))
+function saveJson(key: string, items: string[]) {
+  const unique = [...new Set(items.filter(Boolean))]
+  localStorage.setItem(key, JSON.stringify(unique))
 }
 
 const MODELS = [
@@ -37,14 +38,20 @@ export default function PRInput({ onSubmit, loading }: Props) {
   const [githubToken, setGithubToken] = useState('')
   const [apiKey, setApiKey] = useState('')
   const [model, setModel] = useState('deepseek-v4-pro')
-  const [savedKeys, setSavedKeys] = useState<string[]>(loadSavedKeys)
+  const [savedKeys, setSavedKeys] = useState<string[]>(() => loadJson(KEYS_STORAGE))
+  const [savedUrls, setSavedUrls] = useState<string[]>(() => loadJson(URLS_STORAGE))
   const [showKeyDropdown, setShowKeyDropdown] = useState(false)
-  const dropdownRef = useRef<HTMLDivElement>(null)
+  const [showUrlDropdown, setShowUrlDropdown] = useState(false)
+  const keyDropdownRef = useRef<HTMLDivElement>(null)
+  const urlDropdownRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     function handleClick(e: MouseEvent) {
-      if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
+      if (keyDropdownRef.current && !keyDropdownRef.current.contains(e.target as Node)) {
         setShowKeyDropdown(false)
+      }
+      if (urlDropdownRef.current && !urlDropdownRef.current.contains(e.target as Node)) {
+        setShowUrlDropdown(false)
       }
     }
     document.addEventListener('mousedown', handleClick)
@@ -59,26 +66,22 @@ export default function PRInput({ onSubmit, loading }: Props) {
     if (key && !savedKeys.includes(key)) {
       const updated = [key, ...savedKeys]
       setSavedKeys(updated)
-      saveKeys(updated)
+      saveJson(KEYS_STORAGE, updated)
+    }
+
+    const url = prUrl.trim()
+    if (!savedUrls.includes(url)) {
+      const updated = [url, ...savedUrls].slice(0, 20)
+      setSavedUrls(updated)
+      saveJson(URLS_STORAGE, updated)
     }
 
     onSubmit({
-      pr_url: prUrl.trim(),
+      pr_url: url,
       github_token: githubToken.trim() || undefined,
       api_key: key || undefined,
       model,
     })
-  }
-
-  const selectSavedKey = (key: string) => {
-    setApiKey(key)
-    setShowKeyDropdown(false)
-  }
-
-  const removeSavedKey = (key: string) => {
-    const updated = savedKeys.filter(k => k !== key)
-    setSavedKeys(updated)
-    saveKeys(updated)
   }
 
   const isValid = prUrl.includes('github.com') && prUrl.includes('pull')
@@ -86,22 +89,61 @@ export default function PRInput({ onSubmit, loading }: Props) {
   return (
     <form onSubmit={handleSubmit} className="max-w-2xl mx-auto bg-gray-900 border border-gray-800 rounded-xl p-6 space-y-4">
       {/* PR URL */}
-      <div>
+      <div ref={urlDropdownRef} className="relative">
         <label className="block text-sm font-medium text-gray-300 mb-1.5">
           GitHub PR URL <span className="text-red-400">*</span>
         </label>
-        <input
-          type="url"
-          value={prUrl}
-          onChange={(e) => setPrUrl(e.target.value)}
-          placeholder="https://github.com/owner/repo/pull/123"
-          className="w-full bg-gray-800 border border-gray-700 rounded-lg px-4 py-2.5 text-sm text-gray-100 placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-purple-500/50 focus:border-purple-500 transition-colors"
-          disabled={loading}
-        />
+        <div className="flex gap-2">
+          <input
+            type="url"
+            value={prUrl}
+            onChange={(e) => setPrUrl(e.target.value)}
+            onFocus={() => savedUrls.length > 0 && setShowUrlDropdown(true)}
+            placeholder="https://github.com/owner/repo/pull/123"
+            className="flex-1 bg-gray-800 border border-gray-700 rounded-lg px-4 py-2.5 text-sm text-gray-100 placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-purple-500/50 focus:border-purple-500 transition-colors"
+            disabled={loading}
+          />
+          {savedUrls.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setShowUrlDropdown(!showUrlDropdown)}
+              className="px-3 bg-gray-800 border border-gray-700 rounded-lg text-gray-400 hover:text-gray-200 transition-colors"
+            >
+              ▼
+            </button>
+          )}
+        </div>
+
+        {showUrlDropdown && savedUrls.length > 0 && (
+          <div className="absolute z-10 mt-1 w-full bg-gray-800 border border-gray-700 rounded-lg shadow-lg overflow-hidden max-h-48 overflow-y-auto">
+            {savedUrls.map((url) => (
+              <div key={url} className="flex items-center hover:bg-gray-700/50 transition-colors">
+                <button
+                  type="button"
+                  onClick={() => { setPrUrl(url); setShowUrlDropdown(false) }}
+                  className="flex-1 text-left px-4 py-2 text-sm text-gray-300 truncate"
+                >
+                  {url.replace('https://github.com/', '')}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const updated = savedUrls.filter(u => u !== url)
+                    setSavedUrls(updated)
+                    saveJson(URLS_STORAGE, updated)
+                  }}
+                  className="px-2 text-gray-500 hover:text-red-400 text-xs shrink-0"
+                >
+                  ✕
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* API Key */}
-      <div ref={dropdownRef} className="relative">
+      <div ref={keyDropdownRef} className="relative">
         <label className="block text-sm font-medium text-gray-300 mb-1.5">
           API Key <span className="text-gray-500">(可选，已配置默认Key)</span>
         </label>
@@ -126,23 +168,25 @@ export default function PRInput({ onSubmit, loading }: Props) {
           )}
         </div>
 
-        {/* Saved Keys Dropdown */}
         {showKeyDropdown && savedKeys.length > 0 && (
           <div className="absolute z-10 mt-1 w-full bg-gray-800 border border-gray-700 rounded-lg shadow-lg overflow-hidden">
             {savedKeys.map((key) => (
               <div key={key} className="flex items-center hover:bg-gray-700/50 transition-colors">
                 <button
                   type="button"
-                  onClick={() => selectSavedKey(key)}
+                  onClick={() => { setApiKey(key); setShowKeyDropdown(false) }}
                   className="flex-1 text-left px-4 py-2 text-sm text-gray-300 truncate"
                 >
                   {key.slice(0, 12)}...{key.slice(-4)}
                 </button>
                 <button
                   type="button"
-                  onClick={() => removeSavedKey(key)}
+                  onClick={() => {
+                    const updated = savedKeys.filter(k => k !== key)
+                    setSavedKeys(updated)
+                    saveJson(KEYS_STORAGE, updated)
+                  }}
                   className="px-2 text-gray-500 hover:text-red-400 text-xs"
-                  title="删除此Key"
                 >
                   ✕
                 </button>
@@ -155,13 +199,13 @@ export default function PRInput({ onSubmit, loading }: Props) {
       {/* GitHub Token */}
       <div>
         <label className="block text-sm font-medium text-gray-300 mb-1.5">
-          GitHub Token <span className="text-gray-500">(可选，公开仓库无需填写)</span>
+          GitHub Token <span className="text-gray-500">(可选，已配置默认Token)</span>
         </label>
         <input
           type="password"
           value={githubToken}
           onChange={(e) => setGithubToken(e.target.value)}
-          placeholder="ghp_..."
+          placeholder="使用默认Token则留空"
           className="w-full bg-gray-800 border border-gray-700 rounded-lg px-4 py-2.5 text-sm text-gray-100 placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-purple-500/50 focus:border-purple-500 transition-colors"
           disabled={loading}
         />
