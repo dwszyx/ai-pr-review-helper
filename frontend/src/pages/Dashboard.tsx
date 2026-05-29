@@ -77,29 +77,25 @@ export default function Dashboard({ username }: { username: string }) {
   const exportMarkdown = useCallback(() => {
     if (!result) return
     const md = [
-      `# PR Review Report`,
+      `PR Review 报告`,
       ``,
-      `**PR**: ${result.pr_title}`,
-      `**仓库**: ${result.repo}  **编号**: #${result.pr_number}`,
-      `**模型**: ${result.model}  **文件**: ${result.changed_files}  +${result.additions}/-${result.deletions}`,
+      `PR: ${result.pr_title}`,
+      `仓库: ${result.repo}  编号: #${result.pr_number}`,
+      `模型: ${result.model}  文件: ${result.changed_files}  +${result.additions}/-${result.deletions}`,
       ``,
-      `## 摘要`,
+      `--- 摘要 ---`,
       result.summary,
       ``,
-      `## 风险项 (${result.risk_issues.length})`,
-      ...result.risk_issues.map((r) => `- **[${r.severity}]** ${r.title} — \`${r.file}${r.line_start ? `:${r.line_start}` : ''}\`\n  ${r.description}\n  > ${r.suggestion}`),
+      `--- 风险项 (${result.risk_issues.length}) ---`,
+      ...result.risk_issues.map((r) => `  [${r.severity}] ${r.title} (${r.file}${r.line_start ? `:${r.line_start}` : ''})\n  ${r.description}\n  建议: ${r.suggestion}`),
       ``,
-      `## 改进建议 (${result.suggestions.length})`,
-      ...result.suggestions.map((s) => `- **[${s.category}]** \`${s.file}${s.line ? `:${s.line}` : ''}\`\n  ${s.description}\n  > ${s.suggestion}`),
+      `--- 改进建议 (${result.suggestions.length}) ---`,
+      ...result.suggestions.map((s) => `  [${s.category}] ${s.file}${s.line ? `:${s.line}` : ''}\n  ${s.description}\n  建议: ${s.suggestion}`),
       ``,
-      `## 文件变更`,
-      ...result.file_summaries.map((f) => `- **${f.risk_level}** \`${f.file}\` — ${f.changes}`),
+      `--- 文件变更 ---`,
+      ...result.file_summaries.map((f) => `  ${f.risk_level}  ${f.file} - ${f.changes}`),
     ].join('\n')
-    navigator.clipboard.writeText(md).then(() => {
-      const btn = document.getElementById('export-btn')
-      if (btn) { btn.textContent = '已复制!'; setTimeout(() => { btn.textContent = '导出 MD' }, 1500) }
-    })
-    const blob = new Blob([md], { type: 'text/markdown' })
+    const blob = new Blob([md], { type: 'text/plain' })
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
     a.href = url
