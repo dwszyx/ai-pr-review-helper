@@ -19,19 +19,27 @@ export default function Dashboard({ username }: { username: string }) {
     setHistory(loadHistory(username))
   }, [username])
 
+  const [stage, setStage] = useState(0)
+
+  const stages = ['正在获取 PR 信息...', '正在读取代码变更...', 'AI 正在分析代码...', '正在生成审查报告...']
+
   const handleSubmit = useCallback(async (req: ReviewRequest) => {
     setState({ loading: true, error: null, result: null })
+    setStage(0)
+    const timer = setInterval(() => { setStage((s) => Math.min(s + 1, 3)) }, 3000)
     try {
       const result: ReviewResult = await submitReview(req)
+      clearInterval(timer)
       setState({ loading: false, error: null, result })
       const updated = saveToHistory(username, result)
       setHistory(updated)
       setSelectedId(undefined)
     } catch (err) {
+      clearInterval(timer)
       const message = err instanceof Error ? err.message : '未知错误'
       setState({ loading: false, error: message, result: null })
     }
-  }, [])
+  }, [username])
 
   const handleSelect = useCallback((entry: HistoryEntry) => {
     setState({ loading: false, error: null, result: entry.result })
@@ -88,9 +96,24 @@ export default function Dashboard({ username }: { username: string }) {
 
       {/* Loading */}
       {loading && (
-        <div className="flex flex-col items-center gap-4 py-12">
-          <div className="w-10 h-10 border-4 border-purple-500/30 border-t-purple-400 rounded-full animate-spin" />
-          <p className="text-gray-400">正在分析 PR，AI 正在审查代码变更...</p>
+        <div className="max-w-2xl mx-auto bg-gray-900 border border-gray-800 rounded-xl p-8">
+          <div className="flex items-center gap-4 mb-6">
+            <div className="w-10 h-10 border-4 border-purple-500/30 border-t-purple-400 rounded-full animate-spin shrink-0" />
+            <p className="text-gray-300 text-lg">{stages[stage]}</p>
+          </div>
+          {/* Progress bar */}
+          <div className="w-full bg-gray-800 rounded-full h-2 mb-4">
+            <div
+              className="h-2 rounded-full bg-gradient-to-r from-purple-500 to-blue-400 transition-all duration-700"
+              style={{ width: `${(stage + 1) * 25}%` }}
+            />
+          </div>
+          {/* Stage indicators */}
+          <div className="flex justify-between text-xs text-gray-500">
+            {stages.map((s, i) => (
+              <span key={i} className={i <= stage ? 'text-purple-400' : ''}>{s}</span>
+            ))}
+          </div>
         </div>
       )}
 
