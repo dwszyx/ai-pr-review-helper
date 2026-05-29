@@ -1,26 +1,34 @@
 import { useState, useCallback, useEffect } from 'react'
 import type { ReviewRequest, ReviewResult, ReviewState } from '../types'
-import { submitReview } from '../services/api'
-import { loadHistory, saveToHistory, deleteFromHistory, clearHistory, type HistoryEntry } from '../services/history'
+import { submitReview, fetchHistory, saveHistoryToDB, deleteHistoryFromDB, clearHistoryFromDB, type HistoryRecord } from '../services/api'
 import PRInput from '../components/PRInput'
 import DiffViewer from '../components/DiffViewer'
 import HistoryPanel from '../components/HistoryPanel'
 
+function toEntry(r: HistoryRecord) {
+  return {
+    id: String(r.id),
+    date: new Date(r.created_at).toLocaleString('zh-CN'),
+    prTitle: r.pr_title,
+    prUrl: r.pr_url,
+    repo: r.repo,
+    model: r.model,
+    summary: r.summary || '',
+    additions: r.additions,
+    deletions: r.deletions,
+    changedFiles: r.changed_files,
+    result: JSON.parse(r.result_json || '{}'),
+  }
+}
+
 export default function Dashboard({ username }: { username: string }) {
-  const [state, setState] = useState<ReviewState>({
-    loading: false,
-    error: null,
-    result: null,
-  })
-  const [history, setHistory] = useState<HistoryEntry[]>(() => loadHistory(username))
+  const [state, setState] = useState<ReviewState>({ loading: false, error: null, result: null })
+  const [history, setHistory] = useState<ReturnType<typeof toEntry>[]>([])
   const [selectedId, setSelectedId] = useState<string>()
 
-  useEffect(() => {
-    setHistory(loadHistory(username))
-  }, [username])
+  useEffect(() => { fetchHistory().then((rows) => setHistory(rows.map(toEntry))).catch(() => {}) }, [])
 
   const [stage, setStage] = useState(0)
-
   const stages = ['正在获取 PR 信息...', '正在读取代码变更...', 'AI 正在分析代码...', '正在生成审查报告...']
 
   const handleSubmit = useCallback(async (req: ReviewRequest) => {
@@ -31,93 +39,68 @@ export default function Dashboard({ username }: { username: string }) {
       const result: ReviewResult = await submitReview(req)
       clearInterval(timer)
       setState({ loading: false, error: null, result })
-      const updated = saveToHistory(username, result)
-      setHistory(updated)
+      await saveHistoryToDB({
+        pr_url: result.pr_url, pr_title: result.pr_title, repo: result.repo,
+        model: result.model, summary: result.summary, additions: result.additions,
+        deletions: result.deletions, changed_files: result.changed_files,
+        result_json: JSON.stringify(result),
+      })
+      const rows = await fetchHistory()
+      setHistory(rows.map(toEntry))
       setSelectedId(undefined)
     } catch (err) {
       clearInterval(timer)
-      const message = err instanceof Error ? err.message : '未知错误'
-      setState({ loading: false, error: message, result: null })
+      setState({ loading: false, error: (err instanceof Error ? err.message : '未知错误'), result: null })
     }
-  }, [username])
+  }, [])
 
-  const handleSelect = useCallback((entry: HistoryEntry) => {
+  const handleSelect = useCallback((entry: ReturnType<typeof toEntry>) => {
     setState({ loading: false, error: null, result: entry.result })
     setSelectedId(entry.id)
   }, [])
 
-  const handleDelete = useCallback((id: string) => {
-    const updated = deleteFromHistory(username, id)
-    setHistory(updated)
-    if (selectedId === id) {
-      setSelectedId(undefined)
-      setState({ loading: false, error: null, result: null })
-    }
-  }, [selectedId, username])
+  const handleDelete = useCallback(async (id: string) => {
+    await deleteHistoryFromDB(Number(id))
+    setHistory((prev) => prev.filter((h) => h.id !== id))
+    if (selectedId === id) { setSelectedId(undefined); setState({ loading: false, error: null, result: null }) }
+  }, [selectedId])
 
-  const handleClear = useCallback(() => {
-    clearHistory(username)
-    setHistory([])
-    setSelectedId(undefined)
-    setState({ loading: false, error: null, result: null })
-  }, [username])
+  const handleClear = useCallback(async () => {
+    await clearHistoryFromDB()
+    setHistory([]); setSelectedId(undefined); setState({ loading: false, error: null, result: null })
+  }, [])
 
   const { loading, error, result } = state
 
   return (
     <div className="max-w-6xl mx-auto px-2 sm:px-4 py-4 sm:py-8">
-      {/* Header */}
       <div className="text-center mb-6 sm:mb-8">
         <h1 className="text-xl sm:text-3xl font-bold mb-2 sm:mb-3 bg-gradient-to-r from-purple-400 to-blue-400 bg-clip-text text-transparent">
           AI Pull Request Reviewer
         </h1>
-        <p className="text-gray-400 max-w-lg mx-auto">
-          粘贴 GitHub PR 链接，AI 自动分析代码变更，识别风险，生成 Review 建议。
-        </p>
+        <p className="text-gray-400 max-w-lg mx-auto">粘贴 GitHub PR 链接，AI 自动分析代码变更，识别风险，生成 Review 建议。</p>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
-        {/* Input Form */}
-        <div className="lg:col-span-2">
-          <PRInput onSubmit={handleSubmit} loading={loading} username={username} />
-        </div>
-
-        {/* History Panel */}
-        <div>
-          <HistoryPanel
-            history={history}
-            onSelect={handleSelect}
-            onDelete={handleDelete}
-            onClear={handleClear}
-            selectedId={selectedId}
-          />
-        </div>
+        <div className="lg:col-span-2"><PRInput onSubmit={handleSubmit} loading={loading} username={username} /></div>
+        <div><HistoryPanel history={history} onSelect={handleSelect} onDelete={handleDelete} onClear={handleClear} selectedId={selectedId} /></div>
       </div>
 
-      {/* Loading */}
       {loading && (
         <div className="max-w-2xl mx-auto bg-gray-900 border border-gray-800 rounded-xl p-8">
           <div className="flex items-center gap-4 mb-6">
             <div className="w-10 h-10 border-4 border-purple-500/30 border-t-purple-400 rounded-full animate-spin shrink-0" />
             <p className="text-gray-300 text-lg">{stages[stage]}</p>
           </div>
-          {/* Progress bar */}
           <div className="w-full bg-gray-800 rounded-full h-2 mb-4">
-            <div
-              className="h-2 rounded-full bg-gradient-to-r from-purple-500 to-blue-400 transition-all duration-700"
-              style={{ width: `${(stage + 1) * 25}%` }}
-            />
+            <div className="h-2 rounded-full bg-gradient-to-r from-purple-500 to-blue-400 transition-all duration-700" style={{ width: `${(stage + 1) * 25}%` }} />
           </div>
-          {/* Stage indicators */}
           <div className="flex justify-between text-xs text-gray-500">
-            {stages.map((s, i) => (
-              <span key={i} className={i <= stage ? 'text-purple-400' : ''}>{s}</span>
-            ))}
+            {stages.map((s, i) => (<span key={i} className={i <= stage ? 'text-purple-400' : ''}>{s}</span>))}
           </div>
         </div>
       )}
 
-      {/* Error */}
       {error && (
         <div className="max-w-2xl mx-auto bg-red-900/20 border border-red-800 rounded-lg p-4">
           <p className="font-medium text-red-300 mb-1">分析失败</p>
@@ -125,15 +108,11 @@ export default function Dashboard({ username }: { username: string }) {
         </div>
       )}
 
-      {/* Result */}
       {result && (
         <div className="space-y-6">
-          {/* PR Summary */}
           <div className="bg-gray-900 border border-gray-800 rounded-xl p-6">
             <div className="flex items-center gap-3 mb-4">
-              <span className="px-2 py-0.5 text-xs font-medium bg-green-900/50 text-green-400 rounded border border-green-800">
-                {result.repo}
-              </span>
+              <span className="px-2 py-0.5 text-xs font-medium bg-green-900/50 text-green-400 rounded border border-green-800">{result.repo}</span>
               <span className="text-gray-500 text-sm">#{result.pr_number}</span>
             </div>
             <h2 className="text-xl font-semibold mb-3">{result.pr_title}</h2>
@@ -146,16 +125,12 @@ export default function Dashboard({ username }: { username: string }) {
             </div>
           </div>
 
-          {/* File Summaries */}
           <section>
             <h3 className="text-base font-semibold mb-3 text-gray-200">文件变更概览</h3>
             <div className="grid gap-2">
               {result.file_summaries.map((fs) => (
                 <div key={fs.file} className="bg-gray-900 border border-gray-800 rounded-lg px-4 py-3 flex items-center gap-3">
-                  <span className={`w-2 h-2 rounded-full ${
-                    fs.risk_level === 'critical' || fs.risk_level === 'high' ? 'bg-red-400' :
-                    fs.risk_level === 'medium' ? 'bg-yellow-400' : 'bg-green-400'
-                  }`} />
+                  <span className={`w-2 h-2 rounded-full ${fs.risk_level === 'critical' || fs.risk_level === 'high' ? 'bg-red-400' : fs.risk_level === 'medium' ? 'bg-yellow-400' : 'bg-green-400'}`} />
                   <code className="text-sm text-gray-300 flex-1 truncate">{fs.file}</code>
                   <span className="text-xs text-gray-500">{fs.changes}</span>
                 </div>
@@ -163,46 +138,27 @@ export default function Dashboard({ username }: { username: string }) {
             </div>
           </section>
 
-          {/* Risk Issues */}
           <section>
-            <h3 className="text-base font-semibold mb-3 text-gray-200">
-              风险项 ({result.risk_issues.length})
-            </h3>
+            <h3 className="text-base font-semibold mb-3 text-gray-200">风险项 ({result.risk_issues.length})</h3>
             <div className="space-y-3">
               {result.risk_issues.map((risk, i) => (
                 <div key={i} className="bg-gray-900 border border-gray-800 rounded-lg p-4">
                   <div className="flex items-center gap-2 mb-2">
-                    <span className={`px-2 py-0.5 text-xs font-medium rounded border ${
-                      risk.severity === 'critical' ? 'bg-red-900/50 text-red-400 border-red-800' :
-                      risk.severity === 'high' ? 'bg-orange-900/50 text-orange-400 border-orange-800' :
-                      risk.severity === 'medium' ? 'bg-yellow-900/50 text-yellow-400 border-yellow-800' :
-                      'bg-blue-900/50 text-blue-400 border-blue-800'
-                    }`}>
-                      {risk.severity.toUpperCase()}
-                    </span>
+                    <span className={`px-2 py-0.5 text-xs font-medium rounded border ${risk.severity === 'critical' ? 'bg-red-900/50 text-red-400 border-red-800' : risk.severity === 'high' ? 'bg-orange-900/50 text-orange-400 border-orange-800' : risk.severity === 'medium' ? 'bg-yellow-900/50 text-yellow-400 border-yellow-800' : 'bg-blue-900/50 text-blue-400 border-blue-800'}`}>{risk.severity.toUpperCase()}</span>
                     <span className="text-xs text-gray-500 bg-gray-800 px-2 py-0.5 rounded">{risk.category}</span>
                     <code className="text-xs text-gray-400 ml-auto">{risk.file}{risk.line_start ? `:${risk.line_start}` : ''}</code>
                   </div>
                   <p className="font-medium text-gray-200 mb-1">{risk.title}</p>
                   <p className="text-sm text-gray-400 mb-2">{risk.description}</p>
-                  <p className="text-sm text-purple-400 bg-purple-900/20 rounded-lg p-3">
-                    {risk.suggestion}
-                  </p>
+                  <p className="text-sm text-purple-400 bg-purple-900/20 rounded-lg p-3">{risk.suggestion}</p>
                 </div>
               ))}
-              {result.risk_issues.length === 0 && (
-                <p className="text-sm text-gray-500 bg-gray-900 border border-gray-800 rounded-lg p-4 text-center">
-                  未发现明显风险项
-                </p>
-              )}
+              {result.risk_issues.length === 0 && <p className="text-sm text-gray-500 bg-gray-900 border border-gray-800 rounded-lg p-4 text-center">未发现明显风险项</p>}
             </div>
           </section>
 
-          {/* Suggestions */}
           <section>
-            <h3 className="text-base font-semibold mb-3 text-gray-200">
-              改进建议 ({result.suggestions.length})
-            </h3>
+            <h3 className="text-base font-semibold mb-3 text-gray-200">改进建议 ({result.suggestions.length})</h3>
             <div className="space-y-3">
               {result.suggestions.map((s, i) => (
                 <div key={i} className="bg-gray-900 border border-gray-800 rounded-lg p-4">
@@ -211,26 +167,15 @@ export default function Dashboard({ username }: { username: string }) {
                     <code className="text-xs text-gray-400 ml-auto">{s.file}{s.line ? `:${s.line}` : ''}</code>
                   </div>
                   <p className="text-sm text-gray-400 mb-2">{s.description}</p>
-                  <p className="text-sm text-purple-400 bg-purple-900/20 rounded-lg p-3">
-                    {s.suggestion}
-                  </p>
+                  <p className="text-sm text-purple-400 bg-purple-900/20 rounded-lg p-3">{s.suggestion}</p>
                 </div>
               ))}
-              {result.suggestions.length === 0 && (
-                <p className="text-sm text-gray-500 bg-gray-900 border border-gray-800 rounded-lg p-4 text-center">
-                  暂无改进建议
-                </p>
-              )}
+              {result.suggestions.length === 0 && <p className="text-sm text-gray-500 bg-gray-900 border border-gray-800 rounded-lg p-4 text-center">暂无改进建议</p>}
             </div>
           </section>
 
-          {/* Diff Viewer */}
           {result.file_summaries.length > 0 && (
-            <DiffViewer
-              files={result.file_summaries}
-              risks={result.risk_issues}
-              suggestions={result.suggestions}
-            />
+            <DiffViewer files={result.file_summaries} risks={result.risk_issues} suggestions={result.suggestions} />
           )}
         </div>
       )}

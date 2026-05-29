@@ -50,3 +50,73 @@ export async function getPrInfo(prUrl: string, githubToken?: string): Promise<{
   }
   return res.json()
 }
+
+// ─── API Keys (MySQL backed) ───
+
+export interface KeyRecord {
+  id: number
+  key_value: string
+  provider: string
+  created_at: string
+}
+
+export async function fetchKeys(): Promise<KeyRecord[]> {
+  const res = await authFetch('/api/data/keys')
+  if (!res.ok) return []
+  return res.json()
+}
+
+export async function saveKeyToDB(keyValue: string, provider: string): Promise<void> {
+  await authFetch('/api/data/keys', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ key_value: keyValue, provider }),
+  })
+}
+
+export async function deleteKeyFromDB(keyId: number): Promise<void> {
+  await authFetch(`/api/data/keys/${keyId}`, { method: 'DELETE' })
+}
+
+// ─── Review History (MySQL backed) ───
+
+export interface HistoryRecord {
+  id: number
+  user_id: number
+  pr_url: string
+  pr_title: string
+  repo: string
+  model: string
+  summary: string
+  additions: number
+  deletions: number
+  changed_files: number
+  result_json: string
+  created_at: string
+}
+
+export async function fetchHistory(): Promise<HistoryRecord[]> {
+  const res = await authFetch('/api/data/history')
+  if (!res.ok) return []
+  return res.json()
+}
+
+export async function saveHistoryToDB(entry: {
+  pr_url: string; pr_title: string; repo: string; model: string
+  summary: string; additions: number; deletions: number; changed_files: number
+  result_json: string
+}): Promise<void> {
+  await authFetch('/api/data/history', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(entry),
+  })
+}
+
+export async function deleteHistoryFromDB(entryId: number): Promise<void> {
+  await authFetch(`/api/data/history/${entryId}`, { method: 'DELETE' })
+}
+
+export async function clearHistoryFromDB(): Promise<void> {
+  await authFetch('/api/data/history', { method: 'DELETE' })
+}
