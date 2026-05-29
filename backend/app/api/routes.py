@@ -2,6 +2,7 @@ from fastapi import APIRouter, HTTPException
 from app.models.schemas import ReviewRequest, ReviewResult
 from app.services.github_svc import GitHubService
 from app.services.reviewer import AIRreviewer
+from app.config import config
 
 router = APIRouter(prefix="/api", tags=["review"])
 
@@ -23,6 +24,10 @@ async def get_pr_info(request: ReviewRequest):
 
 @router.post("/review", response_model=ReviewResult)
 async def review_pr(request: ReviewRequest):
+    api_key = request.api_key or config.DEFAULT_API_KEY
+    if not api_key:
+        raise HTTPException(status_code=400, detail="未提供 API Key，请在 .env 中配置 DEFAULT_API_KEY")
+
     gh = GitHubService(token=request.github_token)
     try:
         owner, repo, pr_number = GitHubService.parse_pr_url(request.pr_url)
@@ -30,7 +35,7 @@ async def review_pr(request: ReviewRequest):
         files = await gh.get_pr_files(owner, repo, pr_number)
         diff = await gh.get_pr_diff(owner, repo, pr_number)
 
-        reviewer = AIRreviewer(api_key=request.api_key, model=request.model)
+        reviewer = AIRreviewer(api_key=api_key, model=request.model)
         result = await reviewer.review(
             pr_title=pr_info["title"],
             pr_url=request.pr_url,
