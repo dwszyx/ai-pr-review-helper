@@ -74,6 +74,7 @@ export default function Dashboard() {
               <span className="text-green-400">+{result.additions}</span>
               <span className="text-red-400">-{result.deletions}</span>
               <span className="text-gray-500">{result.changed_files} 个文件</span>
+              <span className="text-purple-400 bg-purple-900/30 px-2 py-0.5 rounded text-xs">{result.model}</span>
             </div>
           </div>
 

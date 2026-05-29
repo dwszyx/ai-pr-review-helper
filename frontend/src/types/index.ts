@@ -51,6 +51,7 @@ export interface ReviewResult {
   changed_files: number
   additions: number
   deletions: number
+  model: string
   summary: string
   risk_issues: RiskIssue[]
   suggestions: ReviewSuggestion[]

@@ -54,6 +54,7 @@ class ReviewResult(BaseModel):
     changed_files: int
     additions: int
     deletions: int
+    model: str = ""
     summary: str
     risk_issues: list[RiskIssue] = []
     suggestions: list[ReviewSuggestion] = []
