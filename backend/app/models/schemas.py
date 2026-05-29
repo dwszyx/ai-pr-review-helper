@@ -43,6 +43,7 @@ class FileSummary(BaseModel):
     file: str
     changes: str
     risk_level: Severity
+    patch: Optional[str] = None
 
 
 class ReviewResult(BaseModel):
@@ -57,3 +58,4 @@ class ReviewResult(BaseModel):
     risk_issues: list[RiskIssue] = []
     suggestions: list[ReviewSuggestion] = []
     file_summaries: list[FileSummary] = []
+    raw_files: list[dict] = []
