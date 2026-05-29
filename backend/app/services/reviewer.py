@@ -121,6 +121,7 @@ class AIRreviewer:
             summaries.append(FileSummary(**fs))
 
         return ReviewResult(
+            model=self.model,
             pr_title=pr_title,
             pr_url=pr_url,
             repo=repo,
