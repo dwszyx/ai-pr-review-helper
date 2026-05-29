@@ -14,8 +14,8 @@ class Severity(str, Enum):
 class ReviewRequest(BaseModel):
     pr_url: str = Field(..., description="GitHub PR URL, e.g. https://github.com/owner/repo/pull/123")
     github_token: Optional[str] = Field(None, description="GitHub PAT, optional for public repos")
-    api_key: str = Field(..., description="Claude/OpenAI API key")
-    model: str = Field("claude-sonnet-4-6", description="LLM model to use")
+    api_key: Optional[str] = Field(None, description="API key, uses default if not provided")
+    model: str = Field("deepseek-v4-pro", description="LLM model to use")
 
 
 class RiskIssue(BaseModel):

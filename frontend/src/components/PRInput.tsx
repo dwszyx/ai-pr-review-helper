@@ -7,31 +7,31 @@ interface Props {
 }
 
 const MODELS = [
+  { value: 'deepseek-v4-pro', label: 'DeepSeek V4 Pro' },
+  { value: 'deepseek-chat', label: 'DeepSeek Chat' },
   { value: 'claude-sonnet-4-6', label: 'Claude Sonnet 4.6' },
   { value: 'claude-opus-4-7', label: 'Claude Opus 4.7' },
-  { value: 'claude-haiku-4-5', label: 'Claude Haiku 4.5' },
   { value: 'gpt-4o', label: 'GPT-4o' },
-  { value: 'deepseek-chat', label: 'DeepSeek Chat' },
 ]
 
 export default function PRInput({ onSubmit, loading }: Props) {
   const [prUrl, setPrUrl] = useState('')
   const [githubToken, setGithubToken] = useState('')
   const [apiKey, setApiKey] = useState('')
-  const [model, setModel] = useState('claude-sonnet-4-6')
+  const [model, setModel] = useState('deepseek-v4-pro')
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
-    if (!prUrl.trim() || !apiKey.trim()) return
+    if (!prUrl.trim()) return
     onSubmit({
       pr_url: prUrl.trim(),
       github_token: githubToken.trim() || undefined,
-      api_key: apiKey.trim(),
+      api_key: apiKey.trim() || undefined,
       model,
     })
   }
 
-  const isValid = prUrl.includes('github.com') && prUrl.includes('pull') && apiKey.trim()
+  const isValid = prUrl.includes('github.com') && prUrl.includes('pull')
 
   return (
     <form onSubmit={handleSubmit} className="max-w-2xl mx-auto bg-gray-900 border border-gray-800 rounded-xl p-6 space-y-4">
@@ -53,7 +53,7 @@ export default function PRInput({ onSubmit, loading }: Props) {
       {/* API Key */}
       <div>
         <label className="block text-sm font-medium text-gray-300 mb-1.5">
-          API Key <span className="text-red-400">*</span>
+          API Key <span className="text-gray-500">(可选，已配置默认Key)</span>
         </label>
         <input
           type="password"

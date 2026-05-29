@@ -67,7 +67,7 @@ class AIRreviewer:
         if model.startswith("claude-"):
             self.provider = "anthropic"
             self.client = anthropic.AsyncAnthropic(api_key=api_key)
-        elif model == "deepseek-chat":
+        elif model.startswith("deepseek-"):
             self.provider = "deepseek"
             self.client = AsyncOpenAI(api_key=api_key, base_url="https://api.deepseek.com/v1")
         else:
