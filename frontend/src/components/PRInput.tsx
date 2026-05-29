@@ -87,7 +87,11 @@ export default function PRInput({ onSubmit, loading }: Props) {
   const isValid = prUrl.includes('github.com') && prUrl.includes('pull')
 
   return (
-    <form onSubmit={handleSubmit} className="max-w-2xl mx-auto bg-gray-900 border border-gray-800 rounded-xl p-6 space-y-4">
+    <form onSubmit={handleSubmit} className="max-w-2xl mx-auto bg-gray-900 border border-gray-800 rounded-xl p-6 space-y-4" autoComplete="off">
+      {/* Dummy fields to prevent browser autofill */}
+      <input type="text" name="prevent-autofill" style={{ display: 'none' }} autoComplete="off" />
+      <input type="password" name="prevent-autofill-pw" style={{ display: 'none' }} autoComplete="off" />
+
       {/* PR URL */}
       <div ref={urlDropdownRef} className="relative">
         <label className="block text-sm font-medium text-gray-300 mb-1.5">
@@ -100,6 +104,8 @@ export default function PRInput({ onSubmit, loading }: Props) {
             onChange={(e) => setPrUrl(e.target.value)}
             onFocus={() => savedUrls.length > 0 && setShowUrlDropdown(true)}
             placeholder="https://github.com/owner/repo/pull/123"
+            autoComplete="off"
+            name="pr-url"
             className="flex-1 bg-gray-800 border border-gray-700 rounded-lg px-4 py-2.5 text-sm text-gray-100 placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-purple-500/50 focus:border-purple-500 transition-colors"
             disabled={loading}
           />
@@ -154,6 +160,8 @@ export default function PRInput({ onSubmit, loading }: Props) {
             onChange={(e) => setApiKey(e.target.value)}
             onFocus={() => savedKeys.length > 0 && setShowKeyDropdown(true)}
             placeholder="使用默认Key则留空"
+            autoComplete="off"
+            name="api-key"
             className="flex-1 bg-gray-800 border border-gray-700 rounded-lg px-4 py-2.5 text-sm text-gray-100 placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-purple-500/50 focus:border-purple-500 transition-colors"
             disabled={loading}
           />
@@ -206,6 +214,8 @@ export default function PRInput({ onSubmit, loading }: Props) {
           value={githubToken}
           onChange={(e) => setGithubToken(e.target.value)}
           placeholder="使用默认Token则留空"
+          autoComplete="off"
+          name="github-token"
           className="w-full bg-gray-800 border border-gray-700 rounded-lg px-4 py-2.5 text-sm text-gray-100 placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-purple-500/50 focus:border-purple-500 transition-colors"
           disabled={loading}
         />
