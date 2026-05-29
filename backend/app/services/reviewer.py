@@ -1,5 +1,6 @@
 import json
 import anthropic
+from openai import AsyncOpenAI
 from app.models.schemas import ReviewResult, RiskIssue, ReviewSuggestion, FileSummary, Severity
 
 SYSTEM_PROMPT = """You are an expert code reviewer. Analyze pull request diffs and produce a structured JSON review.
@@ -57,30 +58,37 @@ Return ONLY valid JSON (no markdown, no code fences) with this exact structure:
 
 class AIRreviewer:
     def __init__(self, api_key: str, model: str = "claude-sonnet-4-6"):
-        self.client = anthropic.AsyncAnthropic(api_key=api_key)
+        self.api_key = api_key
         self.model = model
 
-    async def review(self, pr_title: str, pr_url: str, repo: str, pr_number: int,
-                     changed_files: int, additions: int, deletions: int,
-                     files: list[dict], diff_text: str) -> ReviewResult:
-        # Build context: full diff + file-level info
+        if model.startswith("claude-"):
+            self.provider = "anthropic"
+            self.client = anthropic.AsyncAnthropic(api_key=api_key)
+        elif model == "deepseek-chat":
+            self.provider = "deepseek"
+            self.client = AsyncOpenAI(api_key=api_key, base_url="https://api.deepseek.com/v1")
+        else:
+            self.provider = "openai"
+            self.client = AsyncOpenAI(api_key=api_key)
+
+    def _build_context(self, files: list[dict]) -> str:
         file_context = []
         for f in files:
             file_context.append(f"--- FILE: {f['filename']} ({f['status']}) +{f['additions']}-{f['deletions']} ---")
             if f.get("patch"):
-                # Truncate very large files to avoid token limit
                 patch = f["patch"]
                 if len(patch) > 8000:
                     patch = patch[:8000] + "\n... (truncated, file too large)"
                 file_context.append(patch)
 
         full_context = "\n".join(file_context)
-
-        # Limit total context to ~180k chars (roughly 45k tokens for Claude)
         if len(full_context) > 180000:
             full_context = full_context[:180000] + "\n... (truncated for token limits)"
+        return full_context
 
-        user_message = f"""## PR Title: {pr_title}
+    def _build_user_message(self, pr_title: str, repo: str, changed_files: int,
+                            additions: int, deletions: int, full_context: str) -> str:
+        return f"""## PR Title: {pr_title}
 ## Repository: {repo}
 ## Files Changed: {changed_files} | +{additions} -{deletions}
 
@@ -89,17 +97,20 @@ class AIRreviewer:
 
 Analyze this PR and return your review as JSON following the system prompt format."""
 
-        response = await self.client.messages.create(
-            model=self.model,
-            max_tokens=8192,
-            system=SYSTEM_PROMPT,
-            messages=[{"role": "user", "content": user_message}],
-        )
+    async def review(self, pr_title: str, pr_url: str, repo: str, pr_number: int,
+                     changed_files: int, additions: int, deletions: int,
+                     files: list[dict], diff_text: str) -> ReviewResult:
+        full_context = self._build_context(files)
+        user_message = self._build_user_message(pr_title, repo, changed_files,
+                                                 additions, deletions, full_context)
 
-        raw = response.content[0].text.strip()
+        if self.provider == "anthropic":
+            raw = await self._call_anthropic(user_message)
+        else:
+            raw = await self._call_openai(user_message)
+
         parsed = self._parse_response(raw)
 
-        # Attach patches to file summaries for frontend diff display
         file_patches = {f["filename"]: f.get("patch", "") for f in files}
         summaries = []
         for fs in parsed.get("file_summaries", []):
@@ -127,8 +138,27 @@ Analyze this PR and return your review as JSON following the system prompt forma
             } for f in files],
         )
 
+    async def _call_anthropic(self, user_message: str) -> str:
+        response = await self.client.messages.create(
+            model=self.model,
+            max_tokens=8192,
+            system=SYSTEM_PROMPT,
+            messages=[{"role": "user", "content": user_message}],
+        )
+        return response.content[0].text.strip()
+
+    async def _call_openai(self, user_message: str) -> str:
+        response = await self.client.chat.completions.create(
+            model=self.model,
+            max_tokens=8192,
+            messages=[
+                {"role": "system", "content": SYSTEM_PROMPT},
+                {"role": "user", "content": user_message},
+            ],
+        )
+        return response.choices[0].message.content.strip()
+
     def _parse_response(self, raw: str) -> dict:
-        # Strip markdown fences if present
         raw = raw.strip()
         if raw.startswith("```"):
             lines = raw.split("\n")
@@ -141,7 +171,6 @@ Analyze this PR and return your review as JSON following the system prompt forma
         try:
             return json.loads(raw)
         except json.JSONDecodeError:
-            # Try to extract JSON block
             start = raw.find("{")
             end = raw.rfind("}") + 1
             if start != -1 and end > start:
