@@ -1,16 +1,32 @@
-import type { ReviewState } from '../types'
+import { useState, useCallback } from 'react'
+import type { ReviewRequest, ReviewResult, ReviewState } from '../types'
+import { submitReview } from '../services/api'
+import PRInput from '../components/PRInput'
 
-interface Props {
-  state: ReviewState
-}
+export default function Dashboard() {
+  const [state, setState] = useState<ReviewState>({
+    loading: false,
+    error: null,
+    result: null,
+  })
 
-export default function Dashboard({ state }: Props) {
+  const handleSubmit = useCallback(async (req: ReviewRequest) => {
+    setState({ loading: true, error: null, result: null })
+    try {
+      const result: ReviewResult = await submitReview(req)
+      setState({ loading: false, error: null, result })
+    } catch (err) {
+      const message = err instanceof Error ? err.message : '未知错误'
+      setState({ loading: false, error: message, result: null })
+    }
+  }, [])
+
   const { loading, error, result } = state
 
   return (
     <div className="max-w-6xl mx-auto px-4 py-8">
       {/* Header */}
-      <div className="text-center mb-10">
+      <div className="text-center mb-8">
         <h1 className="text-3xl font-bold mb-3 bg-gradient-to-r from-purple-400 to-blue-400 bg-clip-text text-transparent">
           AI Pull Request Reviewer
         </h1>
@@ -19,44 +35,124 @@ export default function Dashboard({ state }: Props) {
         </p>
       </div>
 
+      {/* Input Form */}
+      <div className="mb-8">
+        <PRInput onSubmit={handleSubmit} loading={loading} />
+      </div>
+
       {/* Loading */}
       {loading && (
-        <div className="flex flex-col items-center gap-4 py-16">
+        <div className="flex flex-col items-center gap-4 py-12">
           <div className="w-10 h-10 border-4 border-purple-500/30 border-t-purple-400 rounded-full animate-spin" />
-          <p className="text-gray-400">正在分析 PR，请稍候...</p>
+          <p className="text-gray-400">正在分析 PR，AI 正在审查代码变更...</p>
         </div>
       )}
 
       {/* Error */}
       {error && (
-        <div className="max-w-2xl mx-auto bg-red-900/20 border border-red-800 rounded-lg p-4 text-red-300">
-          <p className="font-medium mb-1">分析失败</p>
+        <div className="max-w-2xl mx-auto bg-red-900/20 border border-red-800 rounded-lg p-4">
+          <p className="font-medium text-red-300 mb-1">分析失败</p>
           <p className="text-sm text-red-400">{error}</p>
         </div>
       )}
 
-      {/* Empty state */}
-      {!loading && !error && !result && (
-        <div className="max-w-2xl mx-auto bg-gray-900 border border-gray-800 rounded-xl p-8 text-center">
-          <svg className="w-12 h-12 mx-auto mb-4 text-gray-700" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
-          </svg>
-          <p className="text-gray-400">在上方输入 PR URL 开始审查</p>
-        </div>
-      )}
-
-      {/* Result placeholder — will be implemented in next PR */}
+      {/* Result */}
       {result && (
         <div className="space-y-6">
+          {/* PR Summary */}
           <div className="bg-gray-900 border border-gray-800 rounded-xl p-6">
-            <h2 className="text-lg font-semibold mb-2">{result.pr_title}</h2>
-            <p className="text-gray-400 text-sm mb-4">{result.summary}</p>
-            <div className="flex gap-4 text-sm text-gray-500">
-              <span>+{result.additions}</span>
-              <span>-{result.deletions}</span>
-              <span>{result.changed_files} files</span>
+            <div className="flex items-center gap-3 mb-4">
+              <span className="px-2 py-0.5 text-xs font-medium bg-green-900/50 text-green-400 rounded border border-green-800">
+                {result.repo}
+              </span>
+              <span className="text-gray-500 text-sm">#{result.pr_number}</span>
+            </div>
+            <h2 className="text-xl font-semibold mb-3">{result.pr_title}</h2>
+            <p className="text-gray-400 text-sm leading-relaxed mb-4">{result.summary}</p>
+            <div className="flex gap-5 text-sm">
+              <span className="text-green-400">+{result.additions}</span>
+              <span className="text-red-400">-{result.deletions}</span>
+              <span className="text-gray-500">{result.changed_files} 个文件</span>
             </div>
           </div>
+
+          {/* File Summaries */}
+          <section>
+            <h3 className="text-base font-semibold mb-3 text-gray-200">文件变更概览</h3>
+            <div className="grid gap-2">
+              {result.file_summaries.map((fs) => (
+                <div key={fs.file} className="bg-gray-900 border border-gray-800 rounded-lg px-4 py-3 flex items-center gap-3">
+                  <span className={`w-2 h-2 rounded-full ${
+                    fs.risk_level === 'critical' || fs.risk_level === 'high' ? 'bg-red-400' :
+                    fs.risk_level === 'medium' ? 'bg-yellow-400' : 'bg-green-400'
+                  }`} />
+                  <code className="text-sm text-gray-300 flex-1 truncate">{fs.file}</code>
+                  <span className="text-xs text-gray-500">{fs.changes}</span>
+                </div>
+              ))}
+            </div>
+          </section>
+
+          {/* Risk Issues */}
+          <section>
+            <h3 className="text-base font-semibold mb-3 text-gray-200">
+              风险项 ({result.risk_issues.length})
+            </h3>
+            <div className="space-y-3">
+              {result.risk_issues.map((risk, i) => (
+                <div key={i} className="bg-gray-900 border border-gray-800 rounded-lg p-4">
+                  <div className="flex items-center gap-2 mb-2">
+                    <span className={`px-2 py-0.5 text-xs font-medium rounded border ${
+                      risk.severity === 'critical' ? 'bg-red-900/50 text-red-400 border-red-800' :
+                      risk.severity === 'high' ? 'bg-orange-900/50 text-orange-400 border-orange-800' :
+                      risk.severity === 'medium' ? 'bg-yellow-900/50 text-yellow-400 border-yellow-800' :
+                      'bg-blue-900/50 text-blue-400 border-blue-800'
+                    }`}>
+                      {risk.severity.toUpperCase()}
+                    </span>
+                    <span className="text-xs text-gray-500 bg-gray-800 px-2 py-0.5 rounded">{risk.category}</span>
+                    <code className="text-xs text-gray-400 ml-auto">{risk.file}{risk.line_start ? `:${risk.line_start}` : ''}</code>
+                  </div>
+                  <p className="font-medium text-gray-200 mb-1">{risk.title}</p>
+                  <p className="text-sm text-gray-400 mb-2">{risk.description}</p>
+                  <p className="text-sm text-purple-400 bg-purple-900/20 rounded-lg p-3">
+                    {risk.suggestion}
+                  </p>
+                </div>
+              ))}
+              {result.risk_issues.length === 0 && (
+                <p className="text-sm text-gray-500 bg-gray-900 border border-gray-800 rounded-lg p-4 text-center">
+                  未发现明显风险项
+                </p>
+              )}
+            </div>
+          </section>
+
+          {/* Suggestions */}
+          <section>
+            <h3 className="text-base font-semibold mb-3 text-gray-200">
+              改进建议 ({result.suggestions.length})
+            </h3>
+            <div className="space-y-3">
+              {result.suggestions.map((s, i) => (
+                <div key={i} className="bg-gray-900 border border-gray-800 rounded-lg p-4">
+                  <div className="flex items-center gap-2 mb-2">
+                    <span className="text-xs text-gray-500 bg-gray-800 px-2 py-0.5 rounded">{s.category}</span>
+                    <code className="text-xs text-gray-400 ml-auto">{s.file}{s.line ? `:${s.line}` : ''}</code>
+                  </div>
+                  <p className="text-sm text-gray-400 mb-2">{s.description}</p>
+                  <p className="text-sm text-purple-400 bg-purple-900/20 rounded-lg p-3">
+                    {s.suggestion}
+                  </p>
+                </div>
+              ))}
+              {result.suggestions.length === 0 && (
+                <p className="text-sm text-gray-500 bg-gray-900 border border-gray-800 rounded-lg p-4 text-center">
+                  暂无改进建议
+                </p>
+              )}
+            </div>
+          </section>
         </div>
       )}
     </div>
