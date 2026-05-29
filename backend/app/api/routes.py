@@ -9,7 +9,7 @@ router = APIRouter(prefix="/api", tags=["review"])
 
 @router.post("/pr/info", response_model=dict)
 async def get_pr_info(request: ReviewRequest):
-    gh = GitHubService(token=request.github_token)
+    gh = GitHubService(token=request.github_token or config.GITHUB_TOKEN)
     try:
         owner, repo, pr_number = GitHubService.parse_pr_url(request.pr_url)
         info = await gh.get_pr_info(owner, repo, pr_number)
@@ -28,7 +28,7 @@ async def review_pr(request: ReviewRequest):
     if not api_key:
         raise HTTPException(status_code=400, detail="未提供 API Key，请在 .env 中配置 DEFAULT_API_KEY")
 
-    gh = GitHubService(token=request.github_token)
+    gh = GitHubService(token=request.github_token or config.GITHUB_TOKEN)
     try:
         owner, repo, pr_number = GitHubService.parse_pr_url(request.pr_url)
         pr_info = await gh.get_pr_info(owner, repo, pr_number)
