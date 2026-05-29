@@ -12,6 +12,7 @@ class Config:
     DEFAULT_MODEL: str = os.getenv("DEFAULT_MODEL", "deepseek-v4-pro")
     MAX_DIFF_SIZE: int = int(os.getenv("MAX_DIFF_SIZE", "180000"))
     CORS_ORIGINS: list[str] = os.getenv("CORS_ORIGINS", "*").split(",")
+    JWT_SECRET: str = os.getenv("JWT_SECRET", "ai-pr-reviewer-secret-change-me")
 
 
 config = Config()

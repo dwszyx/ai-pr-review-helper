@@ -1,13 +1,23 @@
-import { Routes, Route } from 'react-router-dom'
+import { useState } from 'react'
+import { useAuth } from './services/authContext'
+import LoginPage from './pages/LoginPage'
+import RegisterPage from './pages/RegisterPage'
 import Layout from './components/Layout'
 import Dashboard from './pages/Dashboard'
 
 export default function App() {
+  const { isLoggedIn } = useAuth()
+  const [showRegister, setShowRegister] = useState(false)
+
+  if (!isLoggedIn) {
+    return showRegister
+      ? <RegisterPage onSwitch={() => setShowRegister(false)} />
+      : <LoginPage onSwitch={() => setShowRegister(true)} />
+  }
+
   return (
-    <Routes>
-      <Route element={<Layout />}>
-        <Route path="/" element={<Dashboard />} />
-      </Route>
-    </Routes>
+    <Layout>
+      <Dashboard />
+    </Layout>
   )
 }

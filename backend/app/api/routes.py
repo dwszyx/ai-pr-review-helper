@@ -1,14 +1,15 @@
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Depends
 from app.models.schemas import ReviewRequest, ReviewResult
 from app.services.github_svc import GitHubService
 from app.services.reviewer import AIRreviewer
+from app.auth.routes import get_current_user
 from app.config import config
 
 router = APIRouter(prefix="/api", tags=["review"])
 
 
 @router.post("/pr/info", response_model=dict)
-async def get_pr_info(request: ReviewRequest):
+async def get_pr_info(request: ReviewRequest, user: dict = Depends(get_current_user)):
     gh = GitHubService(token=request.github_token or config.GITHUB_TOKEN)
     try:
         owner, repo, pr_number = GitHubService.parse_pr_url(request.pr_url)
@@ -23,7 +24,7 @@ async def get_pr_info(request: ReviewRequest):
 
 
 @router.post("/review", response_model=ReviewResult)
-async def review_pr(request: ReviewRequest):
+async def review_pr(request: ReviewRequest, user: dict = Depends(get_current_user)):
     api_key = request.api_key or config.DEFAULT_API_KEY
     if not api_key:
         raise HTTPException(status_code=400, detail="未提供 API Key，请在 .env 中配置 DEFAULT_API_KEY")
