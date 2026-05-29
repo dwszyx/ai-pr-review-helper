@@ -1,9 +1,25 @@
 import type { ReviewRequest, ReviewResult } from '../types'
 
 const API_BASE = '/api'
+const TOKEN_KEY = 'ai-pr-reviewer-token'
+
+function getToken(): string | null {
+  return localStorage.getItem(TOKEN_KEY)
+}
+
+async function authFetch(url: string, options: RequestInit = {}): Promise<Response> {
+  const token = getToken()
+  const headers: Record<string, string> = {
+    ...(options.headers as Record<string, string> || {}),
+  }
+  if (token) {
+    headers['Authorization'] = `Bearer ${token}`
+  }
+  return fetch(url, { ...options, headers })
+}
 
 export async function submitReview(req: ReviewRequest): Promise<ReviewResult> {
-  const res = await fetch(`${API_BASE}/review`, {
+  const res = await authFetch(`${API_BASE}/review`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(req),
@@ -23,7 +39,7 @@ export async function getPrInfo(prUrl: string, githubToken?: string): Promise<{
   changed_files: number
   state: string
 }> {
-  const res = await fetch(`${API_BASE}/pr/info`, {
+  const res = await authFetch(`${API_BASE}/pr/info`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ pr_url: prUrl, github_token: githubToken }),
