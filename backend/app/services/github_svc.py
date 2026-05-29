@@ -10,7 +10,7 @@ class GitHubService:
         headers = {"Accept": "application/vnd.github.v3+json"}
         if token:
             headers["Authorization"] = f"Bearer {token}"
-        self.client = httpx.AsyncClient(headers=headers, timeout=30.0)
+        self.client = httpx.AsyncClient(headers=headers, timeout=30.0, follow_redirects=True)
 
     async def close(self):
         await self.client.aclose()
@@ -72,7 +72,7 @@ class GitHubService:
         headers = {"Accept": "application/vnd.github.v3.diff"}
         if self.token:
             headers["Authorization"] = f"Bearer {self.token}"
-        async with httpx.AsyncClient(headers=headers, timeout=30.0) as client:
+        async with httpx.AsyncClient(headers=headers, timeout=30.0, follow_redirects=True) as client:
             resp = await client.get(url)
             resp.raise_for_status()
             return resp.text
