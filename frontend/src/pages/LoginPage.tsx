@@ -51,14 +51,18 @@ export default function LoginPage({ onSwitch }: Props) {
           <input
             value={username}
             onChange={(e) => setUsername(e.target.value)}
+            onFocus={(e) => e.target.removeAttribute('readOnly')}
             placeholder="用户名"
+            readOnly
             className="w-full bg-gray-800 border border-gray-700 rounded-lg px-4 py-2.5 text-sm text-gray-100 placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-purple-500/50"
           />
           <input
             type="password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
+            onFocus={(e) => e.target.removeAttribute('readOnly')}
             placeholder="密码"
+            readOnly
             className="w-full bg-gray-800 border border-gray-700 rounded-lg px-4 py-2.5 text-sm text-gray-100 placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-purple-500/50"
           />
           <button
