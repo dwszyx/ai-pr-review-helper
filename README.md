@@ -11,27 +11,18 @@
 - **Diff 可视化**：Monaco Editor 语法高亮的代码差异对比，AI 建议内联展示
 - **多模型支持**：DeepSeek V4 Pro / Flash、Claude Sonnet / Opus、GPT-4o 自由切换
 - **API Key 记忆**：浏览器本地存储用过的 Key，切换免重复输入
+- **PR URL 记忆**：审查过的 PR 链接自动记录，点击即可复用
 - **默认 Key 配置**：后台配置默认 API Key 和 GitHub Token，开箱即用
 
 ## 技术架构
 
 ```
-┌─────────────────────────────────────────────────┐
-│                   Frontend (React)                │
-│   PR Input → Dashboard → DiffViewer              │
-│   SummaryPanel / RiskCard / SuggestionList       │
-└──────────────────┬──────────────────────────────┘
-                   │ REST API (POST /api/review)
-                   ▼
-┌─────────────────────────────────────────────────┐
-│                 Backend (FastAPI)                  │
-│                                                    │
-│  GitHub Service ←→ GitHub REST API                │
-│       │                                            │
-│  AI Service ←→ DeepSeek / Claude / GPT (可切换)   │
-│       │                                            │
-│  Review Pipeline: Diff → Context → LLM → Result   │
-└─────────────────────────────────────────────────┘
+浏览器 (React)
+  │  POST /api/review
+  ▼
+FastAPI 后端
+  ├── GitHub Service ── GitHub REST API (获取 PR 数据)
+  └── AI Service ── DeepSeek / Claude / GPT (智能分析)
 ```
 
 ### 模型选择
@@ -124,8 +115,8 @@ docker compose up -d
 
 ### 使用方式
 
-1. 打开浏览器访问 `http://localhost:5173`
-2. 粘贴 GitHub PR URL（如 `https://github.com/owner/repo/pull/123`）
+1. 浏览器访问 `http://localhost:5173`
+2. 粘贴 GitHub PR URL
 3. 选择模型（默认 DeepSeek V4 Pro）
 4. API Key 可选填（已配置默认 Key 则无需填写）
 5. 点击「开始审查」，等待 AI 分析完成
@@ -155,10 +146,10 @@ ai-pr-review-helper/
 │   ├── src/
 │   │   ├── components/
 │   │   │   ├── Layout.tsx      # 页面布局
-│   │   │   ├── PRInput.tsx     # PR 输入表单 + 模型选择 + Key 历史
+│   │   │   ├── PRInput.tsx     # PR 输入表单 + 模型选择 + 历史记录
 │   │   │   └── DiffViewer.tsx  # Monaco Editor 代码差异查看器
 │   │   ├── pages/
-│   │   │   └── Dashboard.tsx   # 审查结果展示（摘要/风险/建议/Diff）
+│   │   │   └── Dashboard.tsx   # 审查结果展示
 │   │   ├── services/api.ts     # API 调用层
 │   │   └── types/index.ts      # TypeScript 类型定义
 │   ├── Dockerfile
