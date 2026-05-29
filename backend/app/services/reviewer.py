@@ -79,18 +79,22 @@ class AIRreviewer:
             self.client = AsyncOpenAI(api_key=api_key)
 
     def _build_context(self, files: list[dict]) -> str:
+        # Smaller context for slower models
+        per_file_cap = 1500 if self.provider == "zhipu" else 3000
+        total_cap = 50000 if self.provider == "zhipu" else 80000
+
         file_context = []
         for f in files:
             file_context.append(f"--- FILE: {f['filename']} ({f['status']}) +{f['additions']}-{f['deletions']} ---")
             if f.get("patch"):
                 patch = f["patch"]
-                if len(patch) > 3000:
-                    patch = patch[:3000] + "\n... (truncated)"
+                if len(patch) > per_file_cap:
+                    patch = patch[:per_file_cap] + "\n... (truncated)"
                 file_context.append(patch)
 
         full_context = "\n".join(file_context)
-        if len(full_context) > 80000:
-            full_context = full_context[:80000] + "\n... (truncated)"
+        if len(full_context) > total_cap:
+            full_context = full_context[:total_cap] + "\n... (truncated)"
         return full_context
 
     def _build_user_message(self, pr_title: str, repo: str, changed_files: int,
