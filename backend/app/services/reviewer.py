@@ -83,13 +83,13 @@ class AIRreviewer:
             file_context.append(f"--- FILE: {f['filename']} ({f['status']}) +{f['additions']}-{f['deletions']} ---")
             if f.get("patch"):
                 patch = f["patch"]
-                if len(patch) > 8000:
-                    patch = patch[:8000] + "\n... (truncated, file too large)"
+                if len(patch) > 3000:
+                    patch = patch[:3000] + "\n... (truncated)"
                 file_context.append(patch)
 
         full_context = "\n".join(file_context)
-        if len(full_context) > 180000:
-            full_context = full_context[:180000] + "\n... (truncated for token limits)"
+        if len(full_context) > 80000:
+            full_context = full_context[:80000] + "\n... (truncated)"
         return full_context
 
     def _build_user_message(self, pr_title: str, repo: str, changed_files: int,
@@ -148,7 +148,7 @@ class AIRreviewer:
     async def _call_anthropic(self, user_message: str) -> str:
         response = await self.client.messages.create(
             model=self.model,
-            max_tokens=8192,
+            max_tokens=4096,
             system=SYSTEM_PROMPT,
             messages=[{"role": "user", "content": user_message}],
         )
@@ -157,7 +157,7 @@ class AIRreviewer:
     async def _call_openai(self, user_message: str) -> str:
         response = await self.client.chat.completions.create(
             model=self.model,
-            max_tokens=8192,
+            max_tokens=4096,
             messages=[
                 {"role": "system", "content": SYSTEM_PROMPT},
                 {"role": "user", "content": user_message},
