@@ -33,45 +33,6 @@ export default function Dashboard({ username }: { username: string }) {
 
   const [severityFilter, setSeverityFilter] = useState<string>('all')
 
-  const exportMarkdown = useCallback(() => {
-    if (!result) return
-    const md = [
-      `# PR Review Report`,
-      ``,
-      `**PR**: ${result.pr_title}`,
-      `**仓库**: ${result.repo}  **编号**: #${result.pr_number}`,
-      `**模型**: ${result.model}  **文件**: ${result.changed_files}  +${result.additions}/-${result.deletions}`,
-      ``,
-      `## 摘要`,
-      result.summary,
-      ``,
-      `## 风险项 (${result.risk_issues.length})`,
-      ...result.risk_issues.map((r) => `- **[${r.severity}]** ${r.title} — \`${r.file}${r.line_start ? `:${r.line_start}` : ''}\`\n  ${r.description}\n  > ${r.suggestion}`),
-      ``,
-      `## 改进建议 (${result.suggestions.length})`,
-      ...result.suggestions.map((s) => `- **[${s.category}]** \`${s.file}${s.line ? `:${s.line}` : ''}\`\n  ${s.description}\n  > ${s.suggestion}`),
-      ``,
-      `## 文件变更`,
-      ...result.file_summaries.map((f) => `- **${f.risk_level}** \`${f.file}\` — ${f.changes}`),
-    ].join('\n')
-    navigator.clipboard.writeText(md).then(() => {
-      const btn = document.getElementById('export-btn')
-      if (btn) { btn.textContent = '已复制!'; setTimeout(() => { btn.textContent = '导出 MD' }, 1500) }
-    })
-  }, [result])
-
-  const filteredRisks = useMemo(() => {
-    if (!result) return []
-    return severityFilter === 'all' ? result.risk_issues : result.risk_issues.filter((r) => r.severity === severityFilter)
-  }, [result, severityFilter])
-
-  // Keyboard shortcut
-  useEffect(() => {
-    const handler = (e: KeyboardEvent) => { if (e.key === 'Enter' && e.ctrlKey && !loading && !result) { /* Ctrl+Enter submit handled in PRInput */ } }
-    document.addEventListener('keydown', handler)
-    return () => document.removeEventListener('keydown', handler)
-  }, [loading, result])
-
   const handleSubmit = useCallback(async (req: ReviewRequest) => {
     setState({ loading: true, error: null, result: null })
     setStage(0)
@@ -112,6 +73,38 @@ export default function Dashboard({ username }: { username: string }) {
   }, [])
 
   const { loading, error, result } = state
+
+  const exportMarkdown = useCallback(() => {
+    if (!result) return
+    const md = [
+      `# PR Review Report`,
+      ``,
+      `**PR**: ${result.pr_title}`,
+      `**仓库**: ${result.repo}  **编号**: #${result.pr_number}`,
+      `**模型**: ${result.model}  **文件**: ${result.changed_files}  +${result.additions}/-${result.deletions}`,
+      ``,
+      `## 摘要`,
+      result.summary,
+      ``,
+      `## 风险项 (${result.risk_issues.length})`,
+      ...result.risk_issues.map((r) => `- **[${r.severity}]** ${r.title} — \`${r.file}${r.line_start ? `:${r.line_start}` : ''}\`\n  ${r.description}\n  > ${r.suggestion}`),
+      ``,
+      `## 改进建议 (${result.suggestions.length})`,
+      ...result.suggestions.map((s) => `- **[${s.category}]** \`${s.file}${s.line ? `:${s.line}` : ''}\`\n  ${s.description}\n  > ${s.suggestion}`),
+      ``,
+      `## 文件变更`,
+      ...result.file_summaries.map((f) => `- **${f.risk_level}** \`${f.file}\` — ${f.changes}`),
+    ].join('\n')
+    navigator.clipboard.writeText(md).then(() => {
+      const btn = document.getElementById('export-btn')
+      if (btn) { btn.textContent = '已复制!'; setTimeout(() => { btn.textContent = '导出 MD' }, 1500) }
+    })
+  }, [result])
+
+  const filteredRisks = useMemo(() => {
+    if (!result) return []
+    return severityFilter === 'all' ? result.risk_issues : result.risk_issues.filter((r) => r.severity === severityFilter)
+  }, [result, severityFilter])
 
   return (
     <div className="max-w-6xl mx-auto px-2 sm:px-4 py-4 sm:py-8">
