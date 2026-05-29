@@ -6,7 +6,7 @@ import Layout from './components/Layout'
 import Dashboard from './pages/Dashboard'
 
 export default function App() {
-  const { isLoggedIn } = useAuth()
+  const { isLoggedIn, username } = useAuth()
   const [showRegister, setShowRegister] = useState(false)
 
   if (!isLoggedIn) {
@@ -17,7 +17,7 @@ export default function App() {
 
   return (
     <Layout>
-      <Dashboard />
+      <Dashboard username={username!} />
     </Layout>
   )
 }

@@ -6,25 +6,25 @@ import PRInput from '../components/PRInput'
 import DiffViewer from '../components/DiffViewer'
 import HistoryPanel from '../components/HistoryPanel'
 
-export default function Dashboard() {
+export default function Dashboard({ username }: { username: string }) {
   const [state, setState] = useState<ReviewState>({
     loading: false,
     error: null,
     result: null,
   })
-  const [history, setHistory] = useState<HistoryEntry[]>(loadHistory)
+  const [history, setHistory] = useState<HistoryEntry[]>(() => loadHistory(username))
   const [selectedId, setSelectedId] = useState<string>()
 
   useEffect(() => {
-    setHistory(loadHistory())
-  }, [])
+    setHistory(loadHistory(username))
+  }, [username])
 
   const handleSubmit = useCallback(async (req: ReviewRequest) => {
     setState({ loading: true, error: null, result: null })
     try {
       const result: ReviewResult = await submitReview(req)
       setState({ loading: false, error: null, result })
-      const updated = saveToHistory(result)
+      const updated = saveToHistory(username, result)
       setHistory(updated)
       setSelectedId(undefined)
     } catch (err) {
@@ -39,20 +39,20 @@ export default function Dashboard() {
   }, [])
 
   const handleDelete = useCallback((id: string) => {
-    const updated = deleteFromHistory(id)
+    const updated = deleteFromHistory(username, id)
     setHistory(updated)
     if (selectedId === id) {
       setSelectedId(undefined)
       setState({ loading: false, error: null, result: null })
     }
-  }, [selectedId])
+  }, [selectedId, username])
 
   const handleClear = useCallback(() => {
-    clearHistory()
+    clearHistory(username)
     setHistory([])
     setSelectedId(undefined)
     setState({ loading: false, error: null, result: null })
-  }, [])
+  }, [username])
 
   const { loading, error, result } = state
 
@@ -71,7 +71,7 @@ export default function Dashboard() {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
         {/* Input Form */}
         <div className="lg:col-span-2">
-          <PRInput onSubmit={handleSubmit} loading={loading} />
+          <PRInput onSubmit={handleSubmit} loading={loading} username={username} />
         </div>
 
         {/* History Panel */}
