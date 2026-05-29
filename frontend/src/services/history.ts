@@ -23,7 +23,16 @@ export interface HistoryEntry {
 
 export function loadHistory(username: string): HistoryEntry[] {
   try {
-    const raw = localStorage.getItem(key(username))
+    const k = key(username)
+    let raw = localStorage.getItem(k)
+    // Fallback: migrate from old non-namespaced key
+    if (!raw) {
+      raw = localStorage.getItem('ai-pr-reviewer-history')
+      if (raw) {
+        localStorage.setItem(k, raw)
+        localStorage.removeItem('ai-pr-reviewer-history')
+      }
+    }
     return raw ? JSON.parse(raw) : []
   } catch {
     return []
