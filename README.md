@@ -105,6 +105,19 @@ pnpm dev      # 或 npm run dev
 | `DEFAULT_MODEL` | 默认模型 | `claude-sonnet-4-6` |
 | `MAX_DIFF_SIZE` | 最大 diff 字符数 | `180000` |
 
+### Docker 部署（推荐）
+
+```bash
+# 1. 配置环境变量
+cp backend/.env.example backend/.env
+# 编辑 backend/.env 填入你的 API Key
+
+# 2. 启动服务
+docker compose up -d
+
+# 3. 访问 http://localhost
+```
+
 ### 使用方式
 
 1. 在页面输入框中粘贴 GitHub PR URL（如 `https://github.com/owner/repo/pull/123`）
