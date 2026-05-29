@@ -17,7 +17,12 @@ interface KeyEntry {
 function loadJson(key: string): KeyEntry[] {
   try {
     const raw = localStorage.getItem(key)
-    return raw ? JSON.parse(raw) : []
+    if (!raw) return []
+    const parsed = JSON.parse(raw)
+    if (parsed.length === 0) return []
+    // Migration: old format was string[], new format is KeyEntry[]
+    if (typeof parsed[0] === 'string') return []
+    return parsed
   } catch { return [] }
 }
 
