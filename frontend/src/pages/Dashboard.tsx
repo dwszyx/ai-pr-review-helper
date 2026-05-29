@@ -1,4 +1,4 @@
-import { useState, useCallback, useEffect } from 'react'
+import { useState, useCallback, useEffect, useMemo } from 'react'
 import type { ReviewRequest, ReviewResult, ReviewState } from '../types'
 import { submitReview, fetchHistory, saveHistoryToDB, deleteHistoryFromDB, clearHistoryFromDB, type HistoryRecord } from '../services/api'
 import PRInput from '../components/PRInput'
@@ -29,6 +29,48 @@ export default function Dashboard({ username }: { username: string }) {
   useEffect(() => { fetchHistory().then((rows) => setHistory(rows.map(toEntry))).catch(() => {}) }, [])
 
   const [stage, setStage] = useState(0)
+  const stages = ['正在获取 PR 信息...', '正在读取代码变更...', 'AI 正在分析代码...', '正在生成审查报告...']
+
+  const [severityFilter, setSeverityFilter] = useState<string>('all')
+
+  const exportMarkdown = useCallback(() => {
+    if (!result) return
+    const md = [
+      `# PR Review Report`,
+      ``,
+      `**PR**: ${result.pr_title}`,
+      `**仓库**: ${result.repo}  **编号**: #${result.pr_number}`,
+      `**模型**: ${result.model}  **文件**: ${result.changed_files}  +${result.additions}/-${result.deletions}`,
+      ``,
+      `## 摘要`,
+      result.summary,
+      ``,
+      `## 风险项 (${result.risk_issues.length})`,
+      ...result.risk_issues.map((r) => `- **[${r.severity}]** ${r.title} — \`${r.file}${r.line_start ? `:${r.line_start}` : ''}\`\n  ${r.description}\n  > ${r.suggestion}`),
+      ``,
+      `## 改进建议 (${result.suggestions.length})`,
+      ...result.suggestions.map((s) => `- **[${s.category}]** \`${s.file}${s.line ? `:${s.line}` : ''}\`\n  ${s.description}\n  > ${s.suggestion}`),
+      ``,
+      `## 文件变更`,
+      ...result.file_summaries.map((f) => `- **${f.risk_level}** \`${f.file}\` — ${f.changes}`),
+    ].join('\n')
+    navigator.clipboard.writeText(md).then(() => {
+      const btn = document.getElementById('export-btn')
+      if (btn) { btn.textContent = '已复制!'; setTimeout(() => { btn.textContent = '导出 MD' }, 1500) }
+    })
+  }, [result])
+
+  const filteredRisks = useMemo(() => {
+    if (!result) return []
+    return severityFilter === 'all' ? result.risk_issues : result.risk_issues.filter((r) => r.severity === severityFilter)
+  }, [result, severityFilter])
+
+  // Keyboard shortcut
+  useEffect(() => {
+    const handler = (e: KeyboardEvent) => { if (e.key === 'Enter' && e.ctrlKey && !loading && !result) { /* Ctrl+Enter submit handled in PRInput */ } }
+    document.addEventListener('keydown', handler)
+    return () => document.removeEventListener('keydown', handler)
+  }, [loading, result])
   const stages = ['正在获取 PR 信息...', '正在读取代码变更...', 'AI 正在分析代码...', '正在生成审查报告...']
 
   const handleSubmit = useCallback(async (req: ReviewRequest) => {
@@ -111,9 +153,15 @@ export default function Dashboard({ username }: { username: string }) {
       {result && (
         <div className="space-y-6">
           <div className="bg-gray-900 border border-gray-800 rounded-xl p-6">
-            <div className="flex items-center gap-3 mb-4">
-              <span className="px-2 py-0.5 text-xs font-medium bg-green-900/50 text-green-400 rounded border border-green-800">{result.repo}</span>
-              <span className="text-gray-500 text-sm">#{result.pr_number}</span>
+            <div className="flex items-center justify-between mb-4">
+              <div className="flex items-center gap-3">
+                <span className="px-2 py-0.5 text-xs font-medium bg-green-900/50 text-green-400 rounded border border-green-800">{result.repo}</span>
+                <span className="text-gray-500 text-sm">#{result.pr_number}</span>
+              </div>
+              <button id="export-btn" onClick={exportMarkdown}
+                className="px-3 py-1 text-xs bg-gray-800 border border-gray-700 rounded text-gray-300 hover:bg-gray-700 transition-colors shrink-0">
+                导出 MD
+              </button>
             </div>
             <h2 className="text-xl font-semibold mb-3">{result.pr_title}</h2>
             <p className="text-gray-400 text-sm leading-relaxed mb-4">{result.summary}</p>
@@ -139,9 +187,19 @@ export default function Dashboard({ username }: { username: string }) {
           </section>
 
           <section>
-            <h3 className="text-base font-semibold mb-3 text-gray-200">风险项 ({result.risk_issues.length})</h3>
+            <div className="flex items-center justify-between mb-3">
+              <h3 className="text-base font-semibold text-gray-200">风险项 ({filteredRisks.length}/{result.risk_issues.length})</h3>
+              <div className="flex gap-1 bg-gray-800 rounded-lg p-0.5">
+                {['all', 'critical', 'high', 'medium', 'low'].map((s) => (
+                  <button key={s} onClick={() => setSeverityFilter(s)}
+                    className={`px-2 py-0.5 text-xs rounded transition-colors ${severityFilter === s ? 'bg-purple-600 text-white' : 'text-gray-400 hover:text-gray-200'}`}>
+                    {s === 'all' ? '全部' : s.toUpperCase()}
+                  </button>
+                ))}
+              </div>
+            </div>
             <div className="space-y-3">
-              {result.risk_issues.map((risk, i) => (
+              {filteredRisks.map((risk, i) => (
                 <div key={i} className="bg-gray-900 border border-gray-800 rounded-lg p-4">
                   <div className="flex items-center gap-2 mb-2">
                     <span className={`px-2 py-0.5 text-xs font-medium rounded border ${risk.severity === 'critical' ? 'bg-red-900/50 text-red-400 border-red-800' : risk.severity === 'high' ? 'bg-orange-900/50 text-orange-400 border-orange-800' : risk.severity === 'medium' ? 'bg-yellow-900/50 text-yellow-400 border-yellow-800' : 'bg-blue-900/50 text-blue-400 border-blue-800'}`}>{risk.severity.toUpperCase()}</span>
@@ -153,7 +211,7 @@ export default function Dashboard({ username }: { username: string }) {
                   <p className="text-sm text-purple-400 bg-purple-900/20 rounded-lg p-3">{risk.suggestion}</p>
                 </div>
               ))}
-              {result.risk_issues.length === 0 && <p className="text-sm text-gray-500 bg-gray-900 border border-gray-800 rounded-lg p-4 text-center">未发现明显风险项</p>}
+              {filteredRisks.length === 0 && <p className="text-sm text-gray-500 bg-gray-900 border border-gray-800 rounded-lg p-4 text-center">{severityFilter === 'all' ? '未发现明显风险项' : '当前筛选无匹配'}</p>}
             </div>
           </section>
 
