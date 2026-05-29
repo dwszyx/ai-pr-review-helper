@@ -151,6 +151,7 @@ export default function DiffViewer({ files, risks, suggestions }: Props) {
           <div className="flex-1 min-w-0">
             {activeFileData?.patch ? (
               <DiffEditor
+                key={`${activeFile}-${viewMode}`}
                 height="500px"
                 language={language}
                 original={original}
