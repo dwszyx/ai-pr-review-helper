@@ -202,7 +202,7 @@ export default function PRInput({ onSubmit, loading, username }: Props) {
       {/* API Key */}
       <div ref={keyDropdownRef} className="relative">
         <label className="block text-sm font-medium text-gray-300 mb-1.5">
-          API Key <span className="text-gray-500">(可选，已配置默认Key)</span>
+          API Key <span className="text-gray-500">(可选)</span>
         </label>
         <div className="flex gap-2">
           <input
@@ -259,7 +259,7 @@ export default function PRInput({ onSubmit, loading, username }: Props) {
       {/* GitHub Token */}
       <div>
         <label className="block text-sm font-medium text-gray-300 mb-1.5">
-          GitHub Token <span className="text-gray-500">(可选，已配置默认Token)</span>
+          GitHub Token <span className="text-gray-500">(可选)</span>
         </label>
         <input
           type="password"
