@@ -13,6 +13,8 @@ class Config:
     MAX_DIFF_SIZE: int = int(os.getenv("MAX_DIFF_SIZE", "180000"))
     CORS_ORIGINS: list[str] = os.getenv("CORS_ORIGINS", "*").split(",")
     JWT_SECRET: str = os.getenv("JWT_SECRET", "ai-pr-reviewer-secret-change-me")
+    MYSQL_USER: str = os.getenv("MYSQL_USER", "root")
+    MYSQL_PASSWORD: str = os.getenv("MYSQL_PASSWORD", "123456")
 
 
 config = Config()
