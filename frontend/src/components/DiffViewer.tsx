@@ -63,7 +63,7 @@ export default function DiffViewer({ files, risks, suggestions }: Props) {
         </div>
 
         {/* Diff Content */}
-        <div className="flex">
+        <div className="flex flex-col md:flex-row">
           {/* Main Editor */}
           <div className="flex-1 min-w-0">
             {patch ? (
@@ -92,7 +92,7 @@ export default function DiffViewer({ files, risks, suggestions }: Props) {
           </div>
 
           {/* Sidebar: AI Issues for this file */}
-          <div className="w-80 shrink-0 border-l border-gray-800 p-4 overflow-y-auto max-h-[500px]">
+          <div className="w-full md:w-80 shrink-0 border-t md:border-t-0 md:border-l border-gray-800 p-4 overflow-y-auto max-h-[300px] md:max-h-[500px]">
             {(fileIssues.risks.length > 0 || fileIssues.suggestions.length > 0) ? (
               <div className="space-y-3">
                 {fileIssues.risks.length > 0 && (

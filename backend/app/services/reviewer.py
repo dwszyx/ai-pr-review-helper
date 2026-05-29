@@ -1,4 +1,5 @@
 import json
+import asyncio
 import anthropic
 from openai import AsyncOpenAI
 from app.models.schemas import ReviewResult, RiskIssue, ReviewSuggestion, FileSummary, Severity
@@ -145,25 +146,42 @@ class AIRreviewer:
             } for f in files],
         )
 
+    async def _retry(self, fn, *args, max_retries=3):
+        """Exponential backoff retry: 1s, 2s, 4s"""
+        last_err = None
+        for attempt in range(max_retries):
+            try:
+                return await fn(*args)
+            except Exception as e:
+                last_err = e
+                if attempt < max_retries - 1:
+                    delay = 2 ** attempt
+                    await asyncio.sleep(delay)
+        raise last_err
+
     async def _call_anthropic(self, user_message: str) -> str:
-        response = await self.client.messages.create(
-            model=self.model,
-            max_tokens=4096,
-            system=SYSTEM_PROMPT,
-            messages=[{"role": "user", "content": user_message}],
-        )
-        return response.content[0].text.strip()
+        async def call():
+            response = await self.client.messages.create(
+                model=self.model,
+                max_tokens=4096,
+                system=SYSTEM_PROMPT,
+                messages=[{"role": "user", "content": user_message}],
+            )
+            return response.content[0].text.strip()
+        return await self._retry(call)
 
     async def _call_openai(self, user_message: str) -> str:
-        response = await self.client.chat.completions.create(
-            model=self.model,
-            max_tokens=4096,
-            messages=[
-                {"role": "system", "content": SYSTEM_PROMPT},
-                {"role": "user", "content": user_message},
-            ],
-        )
-        return response.choices[0].message.content.strip()
+        async def call():
+            response = await self.client.chat.completions.create(
+                model=self.model,
+                max_tokens=4096,
+                messages=[
+                    {"role": "system", "content": SYSTEM_PROMPT},
+                    {"role": "user", "content": user_message},
+                ],
+            )
+            return response.choices[0].message.content.strip()
+        return await self._retry(call)
 
     def _parse_response(self, raw: str) -> dict:
         raw = raw.strip()
