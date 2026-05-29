@@ -4,10 +4,10 @@ import type { ReviewRequest } from '../types'
 interface Props {
   onSubmit: (req: ReviewRequest) => void
   loading: boolean
+  username: string
 }
 
-const KEYS_STORAGE = 'ai-pr-reviewer-keys'
-const URLS_STORAGE = 'ai-pr-reviewer-urls'
+const PREFIX = 'ai-pr-reviewer'
 
 interface KeyEntry {
   key: string
@@ -54,7 +54,9 @@ const MODELS = [
   { value: 'gpt-4o', label: 'GPT-4o' },
 ]
 
-export default function PRInput({ onSubmit, loading }: Props) {
+export default function PRInput({ onSubmit, loading, username }: Props) {
+  const KEYS_STORAGE = `${PREFIX}:${username}:keys`
+  const URLS_STORAGE = `${PREFIX}:${username}:urls`
   const [prUrl, setPrUrl] = useState('')
   const [githubToken, setGithubToken] = useState('')
   const [apiKey, setApiKey] = useState('')
