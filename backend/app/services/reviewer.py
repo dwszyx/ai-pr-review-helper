@@ -70,6 +70,9 @@ class AIRreviewer:
         elif model.startswith("deepseek-"):
             self.provider = "deepseek"
             self.client = AsyncOpenAI(api_key=api_key, base_url="https://api.deepseek.com/v1")
+        elif model.startswith("glm-"):
+            self.provider = "zhipu"
+            self.client = AsyncOpenAI(api_key=api_key, base_url="https://open.bigmodel.cn/api/paas/v4/")
         else:
             self.provider = "openai"
             self.client = AsyncOpenAI(api_key=api_key)
