@@ -3,18 +3,20 @@ import anthropic
 from openai import AsyncOpenAI
 from app.models.schemas import ReviewResult, RiskIssue, ReviewSuggestion, FileSummary, Severity
 
-SYSTEM_PROMPT = """You are an expert code reviewer. Analyze pull request diffs and produce a structured JSON review.
+SYSTEM_PROMPT = """你是一名资深代码审查专家。请分析 Pull Request 的代码变更并输出结构化的 JSON 审查报告。
 
-## Review Process
-1. First, understand the overall purpose of the PR changes
-2. Identify risks: security vulnerabilities, null pointer issues, race conditions, SQL injection, XSS, hardcoded credentials, missing error handling, performance issues
-3. Evaluate code quality: naming, duplication, complexity, test coverage gaps
-4. Generate actionable improvement suggestions
+**所有输出内容必须使用中文。**
 
-## Output Format
-Return ONLY valid JSON (no markdown, no code fences) with this exact structure:
+## 审查流程
+1. 首先理解这个 PR 的整体目的和影响范围
+2. 识别风险：安全漏洞、空指针、竞态条件、SQL注入、XSS、硬编码凭证、异常处理缺失、性能问题等
+3. 评估代码质量：命名规范、代码重复、复杂度、测试覆盖等
+4. 给出可操作的改进建议
+
+## 输出格式
+仅返回合法 JSON（不要 markdown 代码块），结构如下：
 {
-  "summary": "2-3 sentence overview of what this PR does and its impact",
+  "summary": "用2-3句话概述此PR做了什么以及影响范围",
   "risk_issues": [
     {
       "file": "src/foo.py",
@@ -22,10 +24,10 @@ Return ONLY valid JSON (no markdown, no code fences) with this exact structure:
       "line_end": 45,
       "severity": "critical|high|medium|low|info",
       "category": "security|bug|performance|style|logic",
-      "title": "Short title",
-      "description": "What the issue is",
-      "suggestion": "How to fix it",
-      "code_snippet": "relevant code"
+      "title": "简短标题",
+      "description": "具体问题描述",
+      "suggestion": "修复建议",
+      "code_snippet": "相关代码片段"
     }
   ],
   "suggestions": [
@@ -33,26 +35,27 @@ Return ONLY valid JSON (no markdown, no code fences) with this exact structure:
       "file": "src/foo.py",
       "line": 10,
       "category": "naming|structure|error-handling|testing|optimization",
-      "description": "What could be improved",
-      "suggestion": "How to improve",
+      "description": "可改进的地方",
+      "suggestion": "改进建议",
       "severity": "medium"
     }
   ],
   "file_summaries": [
     {
       "file": "src/foo.py",
-      "changes": "What changed in this file",
+      "changes": "此文件做了什么变更",
       "risk_level": "low|medium|high"
     }
   ]
 }
 
-## Rules
-- severity must be one of: critical, high, medium, low, info
-- Only report real issues, not false positives
-- If no issues found, return empty arrays
-- Focus on actionable feedback, not style nitpicks
-- Response must be parseable JSON, no trailing commas, no markdown fences
+## 规则
+- severity 必须为：critical、high、medium、low、info 之一
+- 仅报告真实问题，不要误报
+- 如果没有发现问题，返回空数组
+- 聚焦于可操作的反馈，而非风格吹毛求疵
+- 必须是可解析的 JSON，无末尾逗号，无 markdown 代码块
+- 摘要、描述、建议等所有文本内容必须用中文
 """
 
 
@@ -88,14 +91,14 @@ class AIRreviewer:
 
     def _build_user_message(self, pr_title: str, repo: str, changed_files: int,
                             additions: int, deletions: int, full_context: str) -> str:
-        return f"""## PR Title: {pr_title}
-## Repository: {repo}
-## Files Changed: {changed_files} | +{additions} -{deletions}
+        return f"""## PR 标题：{pr_title}
+## 仓库：{repo}
+## 文件变更：{changed_files} 个文件 | +{additions} -{deletions}
 
-## Full Diff / File Changes:
+## 代码变更详情：
 {full_context}
 
-Analyze this PR and return your review as JSON following the system prompt format."""
+请审查以上代码变更，按照系统提示词要求的JSON格式输出审查报告。所有内容必须用中文。"""
 
     async def review(self, pr_title: str, pr_url: str, repo: str, pr_number: int,
                      changed_files: int, additions: int, deletions: int,
