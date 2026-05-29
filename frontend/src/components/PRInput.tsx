@@ -9,18 +9,34 @@ interface Props {
 const KEYS_STORAGE = 'ai-pr-reviewer-keys'
 const URLS_STORAGE = 'ai-pr-reviewer-urls'
 
-function loadJson(key: string): string[] {
+interface KeyEntry {
+  key: string
+  provider: string
+}
+
+function loadJson(key: string): KeyEntry[] {
   try {
     const raw = localStorage.getItem(key)
     return raw ? JSON.parse(raw) : []
-  } catch {
-    return []
-  }
+  } catch { return [] }
 }
 
-function saveJson(key: string, items: string[]) {
-  const unique = [...new Set(items.filter(Boolean))]
-  localStorage.setItem(key, JSON.stringify(unique))
+function saveKeys(items: KeyEntry[]) {
+  const seen = new Set<string>()
+  const unique = items.filter((item) => {
+    if (seen.has(item.key)) return false
+    seen.add(item.key)
+    return item.key.trim() !== ''
+  })
+  localStorage.setItem(KEYS_STORAGE, JSON.stringify(unique))
+}
+
+function getProviderLabel(model: string): string {
+  if (model.startsWith('deepseek-')) return 'DeepSeek'
+  if (model.startsWith('glm-')) return '智谱'
+  if (model.startsWith('claude-')) return 'Claude'
+  if (model.startsWith('gpt-')) return 'OpenAI'
+  return '其他'
 }
 
 const MODELS = [
@@ -38,8 +54,13 @@ export default function PRInput({ onSubmit, loading }: Props) {
   const [githubToken, setGithubToken] = useState('')
   const [apiKey, setApiKey] = useState('')
   const [model, setModel] = useState('deepseek-v4-pro')
-  const [savedKeys, setSavedKeys] = useState<string[]>(() => loadJson(KEYS_STORAGE))
-  const [savedUrls, setSavedUrls] = useState<string[]>(() => loadJson(URLS_STORAGE))
+  const [savedKeys, setSavedKeys] = useState<KeyEntry[]>(() => loadJson(KEYS_STORAGE) as KeyEntry[])
+  const [savedUrls, setSavedUrls] = useState<string[]>(() => {
+    try {
+      const raw = localStorage.getItem(URLS_STORAGE)
+      return raw ? JSON.parse(raw) : []
+    } catch { return [] }
+  })
   const [showKeyDropdown, setShowKeyDropdown] = useState(false)
   const [showUrlDropdown, setShowUrlDropdown] = useState(false)
   const keyDropdownRef = useRef<HTMLDivElement>(null)
@@ -63,17 +84,18 @@ export default function PRInput({ onSubmit, loading }: Props) {
     if (!prUrl.trim()) return
 
     const key = apiKey.trim()
-    if (key && !savedKeys.includes(key)) {
-      const updated = [key, ...savedKeys]
+    if (key && !savedKeys.some((k) => k.key === key)) {
+      const updated = [{ key, provider: getProviderLabel(model) }, ...savedKeys]
       setSavedKeys(updated)
-      saveJson(KEYS_STORAGE, updated)
+      saveKeys(updated)
     }
 
     const url = prUrl.trim()
     if (!savedUrls.includes(url)) {
       const updated = [url, ...savedUrls].slice(0, 20)
       setSavedUrls(updated)
-      saveJson(URLS_STORAGE, updated)
+      const unique = [...new Set(updated.filter(Boolean))]
+      localStorage.setItem(URLS_STORAGE, JSON.stringify(unique))
     }
 
     onSubmit({
@@ -176,21 +198,22 @@ export default function PRInput({ onSubmit, loading }: Props) {
 
         {showKeyDropdown && savedKeys.length > 0 && (
           <div className="absolute z-10 mt-1 w-full bg-gray-800 border border-gray-700 rounded-lg shadow-lg overflow-hidden">
-            {savedKeys.map((key) => (
-              <div key={key} className="flex items-center hover:bg-gray-700/50 transition-colors">
+            {savedKeys.map((entry) => (
+              <div key={entry.key} className="flex items-center hover:bg-gray-700/50 transition-colors">
                 <button
                   type="button"
-                  onClick={() => { setApiKey(key); setShowKeyDropdown(false) }}
+                  onClick={() => { setApiKey(entry.key); setShowKeyDropdown(false) }}
                   className="flex-1 text-left px-4 py-2 text-sm text-gray-300 truncate"
                 >
-                  {key.slice(0, 12)}...{key.slice(-4)}
+                  <span className="text-purple-400 text-xs mr-1.5">[{entry.provider}]</span>
+                  {entry.key.slice(0, 10)}...{entry.key.slice(-4)}
                 </button>
                 <button
                   type="button"
                   onClick={() => {
-                    const updated = savedKeys.filter(k => k !== key)
+                    const updated = savedKeys.filter(k => k.key !== entry.key)
                     setSavedKeys(updated)
-                    saveJson(KEYS_STORAGE, updated)
+                    saveKeys(updated)
                   }}
                   className="px-2 text-gray-500 hover:text-red-400 text-xs"
                 >
