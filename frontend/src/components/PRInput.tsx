@@ -38,14 +38,14 @@ function loadJson(key: string, oldKey?: string): KeyEntry[] {
   } catch { return [] }
 }
 
-function saveKeys(items: KeyEntry[]) {
+function saveKeys(items: KeyEntry[], storageKey: string) {
   const seen = new Set<string>()
   const unique = items.filter((item) => {
     if (seen.has(item.key)) return false
     seen.add(item.key)
     return item.key.trim() !== ''
   })
-  localStorage.setItem(KEYS_STORAGE, JSON.stringify(unique))
+  localStorage.setItem(storageKey, JSON.stringify(unique))
 }
 
 function getProviderLabel(model: string): string {
@@ -118,7 +118,7 @@ export default function PRInput({ onSubmit, loading, username }: Props) {
     if (key && !savedKeys.some((k) => k.key === key)) {
       const updated = [{ key, provider: getProviderLabel(model) }, ...savedKeys]
       setSavedKeys(updated)
-      saveKeys(updated)
+      saveKeys(updated, KEYS_STORAGE)
     }
 
     const url = prUrl.trim()
@@ -244,7 +244,7 @@ export default function PRInput({ onSubmit, loading, username }: Props) {
                   onClick={() => {
                     const updated = savedKeys.filter(k => k.key !== entry.key)
                     setSavedKeys(updated)
-                    saveKeys(updated)
+                    saveKeys(updated, KEYS_STORAGE)
                   }}
                   className="px-2 text-gray-500 hover:text-red-400 text-xs"
                 >
