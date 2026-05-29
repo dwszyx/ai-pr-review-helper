@@ -14,13 +14,21 @@ interface KeyEntry {
   provider: string
 }
 
-function loadJson(key: string): KeyEntry[] {
+function loadJson(key: string, oldKey?: string): KeyEntry[] {
   try {
-    const raw = localStorage.getItem(key)
+    // Try new namespaced key first
+    let raw = localStorage.getItem(key)
+    // Fallback: migrate from old non-namespaced key
+    if (!raw && oldKey) {
+      raw = localStorage.getItem(oldKey)
+      if (raw) {
+        localStorage.setItem(key, raw)
+        localStorage.removeItem(oldKey)
+      }
+    }
     if (!raw) return []
     const parsed = JSON.parse(raw)
     if (parsed.length === 0) return []
-    // Migration: old format was string[], new format is KeyEntry[]
     if (typeof parsed[0] === 'string') return []
     return parsed
   } catch { return [] }
@@ -61,10 +69,17 @@ export default function PRInput({ onSubmit, loading, username }: Props) {
   const [githubToken, setGithubToken] = useState('')
   const [apiKey, setApiKey] = useState('')
   const [model, setModel] = useState('deepseek-v4-pro')
-  const [savedKeys, setSavedKeys] = useState<KeyEntry[]>(() => loadJson(KEYS_STORAGE) as KeyEntry[])
+  const [savedKeys, setSavedKeys] = useState<KeyEntry[]>(() => loadJson(KEYS_STORAGE, 'ai-pr-reviewer-keys') as KeyEntry[])
   const [savedUrls, setSavedUrls] = useState<string[]>(() => {
     try {
-      const raw = localStorage.getItem(URLS_STORAGE)
+      let raw = localStorage.getItem(URLS_STORAGE)
+      if (!raw) {
+        raw = localStorage.getItem('ai-pr-reviewer-urls')
+        if (raw) {
+          localStorage.setItem(URLS_STORAGE, raw)
+          localStorage.removeItem('ai-pr-reviewer-urls')
+        }
+      }
       return raw ? JSON.parse(raw) : []
     } catch { return [] }
   })
