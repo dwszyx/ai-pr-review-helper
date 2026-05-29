@@ -24,6 +24,7 @@ function saveKeys(keys: string[]) {
 
 const MODELS = [
   { value: 'deepseek-v4-pro', label: 'DeepSeek V4 Pro' },
+  { value: 'deepseek-v4-flash', label: 'DeepSeek V4 Flash' },
   { value: 'deepseek-chat', label: 'DeepSeek Chat' },
   { value: 'claude-sonnet-4-6', label: 'Claude Sonnet 4.6' },
   { value: 'claude-opus-4-7', label: 'Claude Opus 4.7' },
