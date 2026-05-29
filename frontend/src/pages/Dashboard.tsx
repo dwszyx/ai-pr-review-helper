@@ -2,6 +2,7 @@ import { useState, useCallback } from 'react'
 import type { ReviewRequest, ReviewResult, ReviewState } from '../types'
 import { submitReview } from '../services/api'
 import PRInput from '../components/PRInput'
+import DiffViewer from '../components/DiffViewer'
 
 export default function Dashboard() {
   const [state, setState] = useState<ReviewState>({
@@ -153,6 +154,15 @@ export default function Dashboard() {
               )}
             </div>
           </section>
+
+          {/* Diff Viewer */}
+          {result.file_summaries.length > 0 && (
+            <DiffViewer
+              files={result.file_summaries}
+              risks={result.risk_issues}
+              suggestions={result.suggestions}
+            />
+          )}
         </div>
       )}
     </div>

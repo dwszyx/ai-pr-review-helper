@@ -99,6 +99,13 @@ Analyze this PR and return your review as JSON following the system prompt forma
         raw = response.content[0].text.strip()
         parsed = self._parse_response(raw)
 
+        # Attach patches to file summaries for frontend diff display
+        file_patches = {f["filename"]: f.get("patch", "") for f in files}
+        summaries = []
+        for fs in parsed.get("file_summaries", []):
+            fs["patch"] = file_patches.get(fs["file"], "")
+            summaries.append(FileSummary(**fs))
+
         return ReviewResult(
             pr_title=pr_title,
             pr_url=pr_url,
@@ -110,7 +117,14 @@ Analyze this PR and return your review as JSON following the system prompt forma
             summary=parsed.get("summary", ""),
             risk_issues=[RiskIssue(**r) for r in parsed.get("risk_issues", [])],
             suggestions=[ReviewSuggestion(**s) for s in parsed.get("suggestions", [])],
-            file_summaries=[FileSummary(**f) for f in parsed.get("file_summaries", [])],
+            file_summaries=summaries,
+            raw_files=[{
+                "filename": f["filename"],
+                "status": f["status"],
+                "additions": f["additions"],
+                "deletions": f["deletions"],
+                "patch": f.get("patch", ""),
+            } for f in files],
         )
 
     def _parse_response(self, raw: str) -> dict:

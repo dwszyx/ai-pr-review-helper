@@ -32,6 +32,15 @@ export interface FileSummary {
   file: string
   changes: string
   risk_level: Severity
+  patch?: string
+}
+
+export interface RawFile {
+  filename: string
+  status: string
+  additions: number
+  deletions: number
+  patch: string
 }
 
 export interface ReviewResult {
@@ -46,6 +55,7 @@ export interface ReviewResult {
   risk_issues: RiskIssue[]
   suggestions: ReviewSuggestion[]
   file_summaries: FileSummary[]
+  raw_files: RawFile[]
 }
 
 export interface ReviewState {
