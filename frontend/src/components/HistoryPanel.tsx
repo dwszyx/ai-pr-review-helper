@@ -22,7 +22,7 @@ export default function HistoryPanel({ history, onSelect, onDelete, onClear, sel
           清空全部
         </button>
       </div>
-      <div className="space-y-2 max-h-80 overflow-y-auto">
+      <div className="space-y-2 max-h-80 overflow-y-auto custom-scrollbar">
         {history.map((entry) => (
           <div
             key={entry.id}
