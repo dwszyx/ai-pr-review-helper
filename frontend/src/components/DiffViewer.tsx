@@ -1,5 +1,5 @@
 import { useState, useMemo } from 'react'
-import Editor, { DiffEditor } from '@monaco-editor/react'
+import Editor from '@monaco-editor/react'
 import type { FileSummary, RiskIssue, ReviewSuggestion } from '../types'
 
 interface Props {
@@ -13,17 +13,10 @@ function parsePatch(patch: string): { original: string; modified: string } {
   const orig: string[] = []
   const mod: string[] = []
   for (const line of patch.split('\n')) {
-    if (line.startsWith('-')) {
-      orig.push(line.slice(1))
-    } else if (line.startsWith('+')) {
-      mod.push(line.slice(1))
-    } else if (line.startsWith('@@')) {
-      // skip
-    } else {
-      const c = line.startsWith(' ') ? line.slice(1) : line
-      orig.push(c)
-      mod.push(c)
-    }
+    if (line.startsWith('-')) { orig.push(line.slice(1)) }
+    else if (line.startsWith('+')) { mod.push(line.slice(1)) }
+    else if (line.startsWith('@@')) { /* skip */ }
+    else { const c = line.startsWith(' ') ? line.slice(1) : line; orig.push(c); mod.push(c) }
   }
   return { original: orig.join('\n'), modified: mod.join('\n') }
 }
@@ -80,37 +73,33 @@ export default function DiffViewer({ files, risks, suggestions }: Props) {
         {!patch ? (
           <div className="h-[200px] flex items-center justify-center text-gray-500 text-sm">无变更内容</div>
         ) : viewMode === 'side-by-side' ? (
-          <DiffEditor
-            key={`diff-${activeFile}`}
-            height="500px"
-            language={language}
-            original={original}
-            modified={modified}
-            theme="vs-dark"
-            options={{ readOnly: true, minimap: { enabled: false }, fontSize: 13, scrollBeyondLastLine: false, padding: { top: 12 }, renderSideBySide: true, lineNumbers: 'on' }}
-          />
+          /* Two independent editors - no sync scroll */
+          <div>
+            <div className="grid grid-cols-2 text-center text-xs text-gray-400 bg-gray-800/50 border-b border-gray-700 py-1.5">
+              <span>原始代码</span>
+              <span>修改后代码</span>
+            </div>
+            <div className="grid grid-cols-2 divide-x divide-gray-700">
+              <Editor key={`orig-${activeFile}`} height="500px" language={language} value={original}
+                theme="vs-dark" options={{ readOnly: true, minimap: { enabled: false }, fontSize: 13, scrollBeyondLastLine: false, lineNumbers: 'on', wordWrap: 'on' }} />
+              <Editor key={`mod-${activeFile}`} height="500px" language={language} value={modified}
+                theme="vs-dark" options={{ readOnly: true, minimap: { enabled: false }, fontSize: 13, scrollBeyondLastLine: false, lineNumbers: 'on', wordWrap: 'on' }} />
+            </div>
+          </div>
         ) : (
           <div className="flex flex-col md:flex-row">
             <div className="flex-1 min-w-0">
-              <Editor
-                key={`inline-${activeFile}`}
-                height="500px"
-                language={language}
-                value={patch}
-                theme="vs-dark"
-                options={{ readOnly: true, minimap: { enabled: false }, fontSize: 13, scrollBeyondLastLine: false, padding: { top: 12 }, lineNumbers: 'on', wordWrap: 'on' }}
-              />
+              <Editor key={`inline-${activeFile}`} height="500px" language={language} value={patch}
+                theme="vs-dark" options={{ readOnly: true, minimap: { enabled: false }, fontSize: 13, scrollBeyondLastLine: false, lineNumbers: 'on', wordWrap: 'on' }} />
             </div>
             <div className="w-full md:w-80 shrink-0 border-t md:border-t-0 md:border-l border-gray-800 p-4 overflow-y-auto max-h-[300px] md:max-h-[500px]">
               {(fileIssues.risks.length > 0 || fileIssues.suggestions.length > 0) ? (
                 <div className="space-y-3">
                   {fileIssues.risks.map((risk, i) => (
                     <div key={i} className="bg-gray-800/50 rounded-lg p-2">
-                      <div className="flex items-center gap-1.5 mb-1">
-                        <span className={`px-1.5 py-0.5 text-[10px] font-medium rounded ${risk.severity === 'critical' ? 'bg-red-900/50 text-red-400' : risk.severity === 'high' ? 'bg-orange-900/50 text-orange-400' : 'bg-yellow-900/50 text-yellow-400'}`}>{risk.severity}</span>
-                        {risk.line_start && <span className="text-[10px] text-gray-500">第{risk.line_start}-{risk.line_end}行</span>}
-                      </div>
-                      <p className="text-xs text-gray-300 font-medium">{risk.title}</p>
+                      <span className={`px-1.5 py-0.5 text-[10px] font-medium rounded ${risk.severity === 'critical' ? 'bg-red-900/50 text-red-400' : risk.severity === 'high' ? 'bg-orange-900/50 text-orange-400' : 'bg-yellow-900/50 text-yellow-400'}`}>{risk.severity}</span>
+                      {risk.line_start && <span className="text-[10px] text-gray-500 ml-1">第{risk.line_start}-{risk.line_end}行</span>}
+                      <p className="text-xs text-gray-300 font-medium mt-1">{risk.title}</p>
                       <p className="text-xs text-gray-400 mt-0.5">{risk.suggestion}</p>
                     </div>
                   ))}
@@ -122,9 +111,7 @@ export default function DiffViewer({ files, risks, suggestions }: Props) {
                     </div>
                   ))}
                 </div>
-              ) : (
-                <p className="text-xs text-gray-500 text-center py-4">无 AI 标注问题</p>
-              )}
+              ) : (<p className="text-xs text-gray-500 text-center py-4">无 AI 标注问题</p>)}
             </div>
           </div>
         )}

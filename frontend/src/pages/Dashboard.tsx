@@ -99,6 +99,13 @@ export default function Dashboard({ username }: { username: string }) {
       const btn = document.getElementById('export-btn')
       if (btn) { btn.textContent = '已复制!'; setTimeout(() => { btn.textContent = '导出 MD' }, 1500) }
     })
+    const blob = new Blob([md], { type: 'text/markdown' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `PR-Review-${result.pr_number}.md`
+    a.click()
+    URL.revokeObjectURL(url)
   }, [result])
 
   const filteredRisks = useMemo(() => {
