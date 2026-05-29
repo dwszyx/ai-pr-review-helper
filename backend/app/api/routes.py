@@ -1,0 +1,51 @@
+from fastapi import APIRouter, HTTPException
+from app.models.schemas import ReviewRequest, ReviewResult
+from app.services.github_svc import GitHubService
+from app.services.reviewer import AIRreviewer
+
+router = APIRouter(prefix="/api", tags=["review"])
+
+
+@router.post("/pr/info", response_model=dict)
+async def get_pr_info(request: ReviewRequest):
+    gh = GitHubService(token=request.github_token)
+    try:
+        owner, repo, pr_number = GitHubService.parse_pr_url(request.pr_url)
+        info = await gh.get_pr_info(owner, repo, pr_number)
+        return info
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        raise HTTPException(status_code=502, detail=f"GitHub API error: {str(e)}")
+    finally:
+        await gh.close()
+
+
+@router.post("/review", response_model=ReviewResult)
+async def review_pr(request: ReviewRequest):
+    gh = GitHubService(token=request.github_token)
+    try:
+        owner, repo, pr_number = GitHubService.parse_pr_url(request.pr_url)
+        pr_info = await gh.get_pr_info(owner, repo, pr_number)
+        files = await gh.get_pr_files(owner, repo, pr_number)
+        diff = await gh.get_pr_diff(owner, repo, pr_number)
+
+        reviewer = AIRreviewer(api_key=request.api_key, model=request.model)
+        result = await reviewer.review(
+            pr_title=pr_info["title"],
+            pr_url=request.pr_url,
+            repo=f"{owner}/{repo}",
+            pr_number=pr_number,
+            changed_files=pr_info["changed_files"],
+            additions=pr_info["additions"],
+            deletions=pr_info["deletions"],
+            files=files,
+            diff_text=diff,
+        )
+        return result
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Review failed: {str(e)}")
+    finally:
+        await gh.close()

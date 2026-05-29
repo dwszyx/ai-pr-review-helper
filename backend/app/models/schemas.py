@@ -1,0 +1,59 @@
+from pydantic import BaseModel, Field
+from typing import Optional
+from enum import Enum
+
+
+class Severity(str, Enum):
+    critical = "critical"
+    high = "high"
+    medium = "medium"
+    low = "low"
+    info = "info"
+
+
+class ReviewRequest(BaseModel):
+    pr_url: str = Field(..., description="GitHub PR URL, e.g. https://github.com/owner/repo/pull/123")
+    github_token: Optional[str] = Field(None, description="GitHub PAT, optional for public repos")
+    api_key: str = Field(..., description="Claude/OpenAI API key")
+    model: str = Field("claude-sonnet-4-6", description="LLM model to use")
+
+
+class RiskIssue(BaseModel):
+    file: str
+    line_start: Optional[int] = None
+    line_end: Optional[int] = None
+    severity: Severity
+    category: str
+    title: str
+    description: str
+    suggestion: str
+    code_snippet: Optional[str] = None
+
+
+class ReviewSuggestion(BaseModel):
+    file: str
+    line: Optional[int] = None
+    category: str
+    description: str
+    suggestion: str
+    severity: Severity
+
+
+class FileSummary(BaseModel):
+    file: str
+    changes: str
+    risk_level: Severity
+
+
+class ReviewResult(BaseModel):
+    pr_title: str
+    pr_url: str
+    repo: str
+    pr_number: int
+    changed_files: int
+    additions: int
+    deletions: int
+    summary: str
+    risk_issues: list[RiskIssue] = []
+    suggestions: list[ReviewSuggestion] = []
+    file_summaries: list[FileSummary] = []
