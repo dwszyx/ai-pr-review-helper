@@ -1,8 +1,10 @@
-import { useState, useCallback } from 'react'
+import { useState, useCallback, useEffect } from 'react'
 import type { ReviewRequest, ReviewResult, ReviewState } from '../types'
 import { submitReview } from '../services/api'
+import { loadHistory, saveToHistory, deleteFromHistory, clearHistory, type HistoryEntry } from '../services/history'
 import PRInput from '../components/PRInput'
 import DiffViewer from '../components/DiffViewer'
+import HistoryPanel from '../components/HistoryPanel'
 
 export default function Dashboard() {
   const [state, setState] = useState<ReviewState>({
@@ -10,16 +12,46 @@ export default function Dashboard() {
     error: null,
     result: null,
   })
+  const [history, setHistory] = useState<HistoryEntry[]>(loadHistory)
+  const [selectedId, setSelectedId] = useState<string>()
+
+  useEffect(() => {
+    setHistory(loadHistory())
+  }, [])
 
   const handleSubmit = useCallback(async (req: ReviewRequest) => {
     setState({ loading: true, error: null, result: null })
     try {
       const result: ReviewResult = await submitReview(req)
       setState({ loading: false, error: null, result })
+      const updated = saveToHistory(result)
+      setHistory(updated)
+      setSelectedId(undefined)
     } catch (err) {
       const message = err instanceof Error ? err.message : '未知错误'
       setState({ loading: false, error: message, result: null })
     }
+  }, [])
+
+  const handleSelect = useCallback((entry: HistoryEntry) => {
+    setState({ loading: false, error: null, result: entry.result })
+    setSelectedId(entry.id)
+  }, [])
+
+  const handleDelete = useCallback((id: string) => {
+    const updated = deleteFromHistory(id)
+    setHistory(updated)
+    if (selectedId === id) {
+      setSelectedId(undefined)
+      setState({ loading: false, error: null, result: null })
+    }
+  }, [selectedId])
+
+  const handleClear = useCallback(() => {
+    clearHistory()
+    setHistory([])
+    setSelectedId(undefined)
+    setState({ loading: false, error: null, result: null })
   }, [])
 
   const { loading, error, result } = state
@@ -36,9 +68,22 @@ export default function Dashboard() {
         </p>
       </div>
 
-      {/* Input Form */}
-      <div className="mb-8">
-        <PRInput onSubmit={handleSubmit} loading={loading} />
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
+        {/* Input Form */}
+        <div className="lg:col-span-2">
+          <PRInput onSubmit={handleSubmit} loading={loading} />
+        </div>
+
+        {/* History Panel */}
+        <div>
+          <HistoryPanel
+            history={history}
+            onSelect={handleSelect}
+            onDelete={handleDelete}
+            onClear={handleClear}
+            selectedId={selectedId}
+          />
+        </div>
       </div>
 
       {/* Loading */}
