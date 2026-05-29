@@ -1,79 +1,87 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import type { ReviewRequest } from '../types'
-import type { Account } from '../services/accounts'
-import { loadAccounts, saveAccount, deleteAccount, PROVIDERS, ALL_MODELS } from '../services/accounts'
-import AccountSelector from './AccountSelector'
 
 interface Props {
   onSubmit: (req: ReviewRequest) => void
   loading: boolean
 }
 
+const KEYS_STORAGE = 'ai-pr-reviewer-keys'
 const URLS_STORAGE = 'ai-pr-reviewer-urls'
 
-function loadUrls(): string[] {
+function loadJson(key: string): string[] {
   try {
-    const raw = localStorage.getItem(URLS_STORAGE)
+    const raw = localStorage.getItem(key)
     return raw ? JSON.parse(raw) : []
-  } catch { return [] }
+  } catch {
+    return []
+  }
 }
 
-function saveUrls(urls: string[]) {
-  localStorage.setItem(URLS_STORAGE, JSON.stringify([...new Set(urls.filter(Boolean))].slice(0, 20)))
+function saveJson(key: string, items: string[]) {
+  const unique = [...new Set(items.filter(Boolean))]
+  localStorage.setItem(key, JSON.stringify(unique))
 }
+
+const MODELS = [
+  { value: 'deepseek-v4-pro', label: 'DeepSeek V4 Pro' },
+  { value: 'deepseek-v4-pro[1m]', label: 'DeepSeek V4 Pro (1M)' },
+  { value: 'deepseek-v4-flash', label: 'DeepSeek V4 Flash' },
+  { value: 'deepseek-v4-flash[1m]', label: 'DeepSeek V4 Flash (1M)' },
+  { value: 'claude-sonnet-4-6', label: 'Claude Sonnet 4.6' },
+  { value: 'claude-opus-4-7', label: 'Claude Opus 4.7' },
+  { value: 'gpt-4o', label: 'GPT-4o' },
+]
 
 export default function PRInput({ onSubmit, loading }: Props) {
   const [prUrl, setPrUrl] = useState('')
   const [githubToken, setGithubToken] = useState('')
+  const [apiKey, setApiKey] = useState('')
   const [model, setModel] = useState('deepseek-v4-pro')
-  const [accounts, setAccounts] = useState<Account[]>(loadAccounts)
-  const [selectedAccountId, setSelectedAccountId] = useState(accounts[0]?.id || '')
-  const [savedUrls, setSavedUrls] = useState<string[]>(loadUrls)
+  const [savedKeys, setSavedKeys] = useState<string[]>(() => loadJson(KEYS_STORAGE))
+  const [savedUrls, setSavedUrls] = useState<string[]>(() => loadJson(URLS_STORAGE))
+  const [showKeyDropdown, setShowKeyDropdown] = useState(false)
   const [showUrlDropdown, setShowUrlDropdown] = useState(false)
+  const keyDropdownRef = useRef<HTMLDivElement>(null)
+  const urlDropdownRef = useRef<HTMLDivElement>(null)
 
-  const selectedAccount = accounts.find((a) => a.id === selectedAccountId)
-  const providerModels = selectedAccount ? PROVIDERS[selectedAccount.provider]?.models || ALL_MODELS : ALL_MODELS
-
-  // Auto-select first model of current provider when account changes
   useEffect(() => {
-    if (providerModels.length > 0 && !providerModels.find((m) => m.value === model)) {
-      setModel(providerModels[0].value)
+    function handleClick(e: MouseEvent) {
+      if (keyDropdownRef.current && !keyDropdownRef.current.contains(e.target as Node)) {
+        setShowKeyDropdown(false)
+      }
+      if (urlDropdownRef.current && !urlDropdownRef.current.contains(e.target as Node)) {
+        setShowUrlDropdown(false)
+      }
     }
-  }, [selectedAccountId])
+    document.addEventListener('mousedown', handleClick)
+    return () => document.removeEventListener('mousedown', handleClick)
+  }, [])
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
     if (!prUrl.trim()) return
 
+    const key = apiKey.trim()
+    if (key && !savedKeys.includes(key)) {
+      const updated = [key, ...savedKeys]
+      setSavedKeys(updated)
+      saveJson(KEYS_STORAGE, updated)
+    }
+
     const url = prUrl.trim()
     if (!savedUrls.includes(url)) {
       const updated = [url, ...savedUrls].slice(0, 20)
       setSavedUrls(updated)
-      saveUrls(updated)
+      saveJson(URLS_STORAGE, updated)
     }
 
     onSubmit({
       pr_url: url,
       github_token: githubToken.trim() || undefined,
-      api_key: selectedAccount?.key || undefined,
+      api_key: key || undefined,
       model,
     })
-  }
-
-  const handleAccountSelect = (account: Account) => {
-    setSelectedAccountId(account.id)
-  }
-
-  const handleAccountSave = (account: Account): Account[] => {
-    return saveAccount(account)
-  }
-
-  const handleAccountDelete = (id: string): Account[] => {
-    const updated = deleteAccount(id)
-    if (selectedAccountId === id) {
-      setSelectedAccountId(updated[0]?.id || '')
-    }
-    return updated
   }
 
   const isValid = prUrl.includes('github.com') && prUrl.includes('pull')
@@ -81,7 +89,7 @@ export default function PRInput({ onSubmit, loading }: Props) {
   return (
     <form onSubmit={handleSubmit} className="max-w-2xl mx-auto bg-gray-900 border border-gray-800 rounded-xl p-6 space-y-4">
       {/* PR URL */}
-      <div className="relative">
+      <div ref={urlDropdownRef} className="relative">
         <label className="block text-sm font-medium text-gray-300 mb-1.5">
           GitHub PR URL <span className="text-red-400">*</span>
         </label>
@@ -96,55 +104,102 @@ export default function PRInput({ onSubmit, loading }: Props) {
             disabled={loading}
           />
           {savedUrls.length > 0 && (
-            <button type="button" onClick={() => setShowUrlDropdown(!showUrlDropdown)}
-              className="px-3 bg-gray-800 border border-gray-700 rounded-lg text-gray-400 hover:text-gray-200 transition-colors">▼</button>
+            <button
+              type="button"
+              onClick={() => setShowUrlDropdown(!showUrlDropdown)}
+              className="px-3 bg-gray-800 border border-gray-700 rounded-lg text-gray-400 hover:text-gray-200 transition-colors"
+            >
+              ▼
+            </button>
           )}
         </div>
+
         {showUrlDropdown && savedUrls.length > 0 && (
           <div className="absolute z-10 mt-1 w-full bg-gray-800 border border-gray-700 rounded-lg shadow-lg overflow-hidden max-h-48 overflow-y-auto">
             {savedUrls.map((url) => (
-              <div key={url} className="flex items-center hover:bg-gray-700/50">
-                <button type="button" onClick={() => { setPrUrl(url); setShowUrlDropdown(false) }}
-                  className="flex-1 text-left px-4 py-2 text-sm text-gray-300 truncate">
+              <div key={url} className="flex items-center hover:bg-gray-700/50 transition-colors">
+                <button
+                  type="button"
+                  onClick={() => { setPrUrl(url); setShowUrlDropdown(false) }}
+                  className="flex-1 text-left px-4 py-2 text-sm text-gray-300 truncate"
+                >
                   {url.replace('https://github.com/', '')}
                 </button>
-                <button type="button" onClick={() => { setSavedUrls(savedUrls.filter(u => u !== url)); saveUrls(savedUrls.filter(u => u !== url)) }}
-                  className="px-2 text-gray-500 hover:text-red-400 text-xs shrink-0">✕</button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const updated = savedUrls.filter(u => u !== url)
+                    setSavedUrls(updated)
+                    saveJson(URLS_STORAGE, updated)
+                  }}
+                  className="px-2 text-gray-500 hover:text-red-400 text-xs shrink-0"
+                >
+                  ✕
+                </button>
               </div>
             ))}
           </div>
         )}
       </div>
 
-      {/* Account Selector (replaces API Key input) */}
-      <AccountSelector
-        accounts={accounts}
-        selectedId={selectedAccountId}
-        onSelect={handleAccountSelect}
-        onSave={handleAccountSave}
-        onDelete={handleAccountDelete}
-        onAccountsChange={setAccounts}
-      />
+      {/* API Key */}
+      <div ref={keyDropdownRef} className="relative">
+        <label className="block text-sm font-medium text-gray-300 mb-1.5">
+          API Key <span className="text-gray-500">(可选，已配置默认Key)</span>
+        </label>
+        <div className="flex gap-2">
+          <input
+            type="password"
+            value={apiKey}
+            onChange={(e) => setApiKey(e.target.value)}
+            onFocus={() => savedKeys.length > 0 && setShowKeyDropdown(true)}
+            placeholder="使用默认Key则留空"
+            className="flex-1 bg-gray-800 border border-gray-700 rounded-lg px-4 py-2.5 text-sm text-gray-100 placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-purple-500/50 focus:border-purple-500 transition-colors"
+            disabled={loading}
+          />
+          {savedKeys.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setShowKeyDropdown(!showKeyDropdown)}
+              className="px-3 bg-gray-800 border border-gray-700 rounded-lg text-gray-400 hover:text-gray-200 transition-colors"
+            >
+              ▼
+            </button>
+          )}
+        </div>
 
-      {/* Model Selection (filtered by provider) */}
-      <div>
-        <label className="block text-sm font-medium text-gray-300 mb-1.5">模型</label>
-        <select
-          value={model}
-          onChange={(e) => setModel(e.target.value)}
-          className="w-full bg-gray-800 border border-gray-700 rounded-lg px-4 py-2.5 text-sm text-gray-100 focus:outline-none focus:ring-2 focus:ring-purple-500/50 focus:border-purple-500 transition-colors"
-          disabled={loading}
-        >
-          {providerModels.map((m) => (
-            <option key={m.value} value={m.value}>{m.label}</option>
-          ))}
-        </select>
+        {showKeyDropdown && savedKeys.length > 0 && (
+          <div className="absolute z-10 mt-1 w-full bg-gray-800 border border-gray-700 rounded-lg shadow-lg overflow-hidden">
+            {savedKeys.map((key) => (
+              <div key={key} className="flex items-center hover:bg-gray-700/50 transition-colors">
+                <button
+                  type="button"
+                  onClick={() => { setApiKey(key); setShowKeyDropdown(false) }}
+                  className="flex-1 text-left px-4 py-2 text-sm text-gray-300 truncate"
+                >
+                  {key.slice(0, 12)}...{key.slice(-4)}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const updated = savedKeys.filter(k => k !== key)
+                    setSavedKeys(updated)
+                    saveJson(KEYS_STORAGE, updated)
+                  }}
+                  className="px-2 text-gray-500 hover:text-red-400 text-xs"
+                >
+                  ✕
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* GitHub Token */}
       <div>
         <label className="block text-sm font-medium text-gray-300 mb-1.5">
-          GitHub Token <span className="text-gray-500">(可选)</span>
+          GitHub Token <span className="text-gray-500">(可选，已配置默认Token)</span>
         </label>
         <input
           type="password"
@@ -154,6 +209,21 @@ export default function PRInput({ onSubmit, loading }: Props) {
           className="w-full bg-gray-800 border border-gray-700 rounded-lg px-4 py-2.5 text-sm text-gray-100 placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-purple-500/50 focus:border-purple-500 transition-colors"
           disabled={loading}
         />
+      </div>
+
+      {/* Model Selection */}
+      <div>
+        <label className="block text-sm font-medium text-gray-300 mb-1.5">模型</label>
+        <select
+          value={model}
+          onChange={(e) => setModel(e.target.value)}
+          className="w-full bg-gray-800 border border-gray-700 rounded-lg px-4 py-2.5 text-sm text-gray-100 focus:outline-none focus:ring-2 focus:ring-purple-500/50 focus:border-purple-500 transition-colors"
+          disabled={loading}
+        >
+          {MODELS.map((m) => (
+            <option key={m.value} value={m.value}>{m.label}</option>
+          ))}
+        </select>
       </div>
 
       {/* Submit */}
