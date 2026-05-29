@@ -99,8 +99,7 @@ export default function PRInput({ onSubmit, loading, username }: Props) {
         <div className="flex gap-2">
           <input type="url" value={prUrl} onChange={(e) => setPrUrl(e.target.value)}
             onFocus={() => savedUrls.length > 0 && setShowUrlDropdown(true)}
-            placeholder="https://github.com/owner/repo/pull/123" name="pr-url"
-            readOnly onFocus={(e) => e.target.removeAttribute('readOnly')}
+            placeholder="https://github.com/owner/repo/pull/123" name="pr-url" autoComplete="off"
             className="flex-1 bg-gray-800 border border-gray-700 rounded-lg px-4 py-2.5 text-sm text-gray-100 placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-purple-500/50 focus:border-purple-500 transition-colors"
             disabled={loading} />
           {savedUrls.length > 0 && (
@@ -109,7 +108,7 @@ export default function PRInput({ onSubmit, loading, username }: Props) {
           )}
         </div>
         {showUrlDropdown && savedUrls.length > 0 && (
-          <div className="absolute z-10 mt-1 w-full bg-gray-800 border border-gray-700 rounded-lg shadow-lg overflow-hidden max-h-48 overflow-y-auto">
+          <div className="absolute z-20 mt-1 w-full bg-gray-800 border border-gray-700 rounded-lg shadow-xl overflow-hidden max-h-48 overflow-y-auto" style={{ position: 'absolute', top: '100%' }}>
             {savedUrls.map((url) => (
               <div key={url} className="flex items-center hover:bg-gray-700/50">
                 <button type="button" onClick={() => { setPrUrl(url); setShowUrlDropdown(false) }}
