@@ -53,6 +53,7 @@ export default function PRInput({ onSubmit, onBatchSubmit, loading, username }: 
     } catch { return [] }
   })
   const [showKeyDropdown, setShowKeyDropdown] = useState(false)
+  const [showUrlDropdown, setShowUrlDropdown] = useState(false)
   const [batchMode, setBatchMode] = useState(false)
   const [batchUrls, setBatchUrls] = useState('')
   const keyDropdownRef = useRef<HTMLDivElement>(null)
