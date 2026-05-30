@@ -48,6 +48,7 @@ export default function PRInput({ onSubmit, onBatchSubmit, loading, username }: 
 
   useEffect(() => {
     fetchKeys().then(setSavedKeys).catch(() => {})
+    fetchUrls().then(setSavedUrls).catch(() => {})
   }, [])
 
   useEffect(() => {
@@ -122,7 +123,7 @@ export default function PRInput({ onSubmit, onBatchSubmit, loading, username }: 
                     <button key={item.url} type="button"
                       onClick={() => { setBatchUrls((prev) => prev ? prev + '\n' + url : url); setShowUrlDropdown(false) }}
                       className="w-full text-left px-4 py-2 text-sm text-gray-300 hover:bg-gray-700/50 transition-colors truncate">
-                      {url.replace('https://github.com/', '')}
+                      {item.url.replace('https://github.com/', '')}
                     </button>
                   ))}
                 </div>
