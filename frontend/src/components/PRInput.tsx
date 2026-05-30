@@ -126,14 +126,20 @@ export default function PRInput({ onSubmit, onBatchSubmit, loading, username }: 
             className="w-full bg-gray-800 border border-gray-700 rounded-lg px-4 py-2.5 text-sm text-gray-100 placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-purple-500/50 focus:border-purple-500 transition-colors resize-none"
             disabled={loading} />
           {savedUrls.length > 0 && (
-            <div className="mt-2 space-y-1 max-h-32 overflow-y-auto">
-              {savedUrls.map((url) => (
-                <button key={url} type="button"
-                  onClick={() => setBatchUrls((prev) => prev ? prev + '\n' + url : url)}
-                  className="w-full text-left px-3 py-1 text-xs text-gray-400 hover:text-gray-200 hover:bg-gray-800 rounded transition-colors truncate">
-                  {url.replace('https://github.com/', '')}
-                </button>
-              ))}
+            <div className="relative mt-2">
+              <button type="button" onClick={() => setShowUrlDropdown(!showUrlDropdown)}
+                className="text-xs text-gray-400 hover:text-gray-200">▼ 历史记录 ({savedUrls.length})</button>
+              {showUrlDropdown && (
+                <div className="absolute z-20 mt-1 w-full bg-gray-800 border border-gray-700 rounded-lg shadow-xl overflow-hidden max-h-40 overflow-y-auto">
+                  {savedUrls.map((url) => (
+                    <button key={url} type="button"
+                      onClick={() => { setBatchUrls((prev) => prev ? prev + '\n' + url : url); setShowUrlDropdown(false) }}
+                      className="w-full text-left px-4 py-2 text-sm text-gray-300 hover:bg-gray-700/50 transition-colors truncate">
+                      {url.replace('https://github.com/', '')}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
           )}
           </>
