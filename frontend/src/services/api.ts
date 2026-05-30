@@ -114,7 +114,8 @@ export async function saveHistoryToDB(entry: {
 }
 
 export async function deleteHistoryFromDB(entryId: number): Promise<void> {
-  await authFetch(`/api/data/history/${entryId}`, { method: 'DELETE' })
+  const res = await authFetch(`/api/data/history/${entryId}`, { method: 'DELETE' })
+  if (!res.ok) throw new Error('删除失败')
 }
 
 export async function clearHistoryFromDB(): Promise<void> {
