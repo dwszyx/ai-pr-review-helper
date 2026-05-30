@@ -1,5 +1,6 @@
 import json
 import asyncio
+import httpx
 import anthropic
 from openai import AsyncOpenAI
 from app.models.schemas import ReviewResult, RiskIssue, ReviewSuggestion, FileSummary, Severity
@@ -67,19 +68,21 @@ class AIRreviewer:
     def __init__(self, api_key: str, model: str = "claude-sonnet-4-6"):
         self.api_key = api_key
         self.model = model
+        # AI APIs don't need proxy, use direct connection
+        direct_client = httpx.AsyncClient(timeout=60.0)
 
         if model.startswith("claude-"):
             self.provider = "anthropic"
-            self.client = anthropic.AsyncAnthropic(api_key=api_key)
+            self.client = anthropic.AsyncAnthropic(api_key=api_key, http_client=direct_client)
         elif model.startswith("deepseek-"):
             self.provider = "deepseek"
-            self.client = AsyncOpenAI(api_key=api_key, base_url="https://api.deepseek.com/v1")
+            self.client = AsyncOpenAI(api_key=api_key, base_url="https://api.deepseek.com/v1", http_client=direct_client)
         elif model.startswith("glm-"):
             self.provider = "zhipu"
-            self.client = AsyncOpenAI(api_key=api_key, base_url="https://open.bigmodel.cn/api/paas/v4/")
+            self.client = AsyncOpenAI(api_key=api_key, base_url="https://open.bigmodel.cn/api/paas/v4/", http_client=direct_client)
         else:
             self.provider = "openai"
-            self.client = AsyncOpenAI(api_key=api_key)
+            self.client = AsyncOpenAI(api_key=api_key, http_client=direct_client)
 
     def _build_context(self, files: list[dict]) -> str:
         # Smaller context for slower models
