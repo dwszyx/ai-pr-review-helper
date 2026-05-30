@@ -160,12 +160,7 @@ export default function Dashboard({ username }: { username: string }) {
             </div>
             <h2 className="text-xl font-semibold mb-3">{result.pr_title}</h2>
             <p className="text-gray-400 text-sm leading-relaxed mb-4">{result.summary}</p>
-            <div className="flex gap-5 text-sm">
-              <span className="text-green-400">+{result.additions}</span>
-              <span className="text-red-400">-{result.deletions}</span>
-              <span className="text-gray-500">{result.changed_files} 个文件</span>
-              <span className="text-purple-400 bg-purple-900/30 px-2 py-0.5 rounded text-xs">{result.model}</span>
-            </div>
+            <span className="text-purple-400 bg-purple-900/30 px-2 py-0.5 rounded text-xs">{result.model}</span>
           </div>
 
           <section>
