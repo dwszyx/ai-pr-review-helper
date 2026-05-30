@@ -146,7 +146,7 @@ export default function Dashboard({ username }: { username: string }) {
         <h1 className="text-xl sm:text-3xl font-bold mb-2 sm:mb-3 bg-gradient-to-r from-purple-400 to-blue-400 bg-clip-text text-transparent">
           AI Pull Request Reviewer
         </h1>
-        <p className="text-gray-400 max-w-xl mx-auto whitespace-nowrap">粘贴 GitHub PR 链接，AI 自动分析代码变更，识别风险，生成 Review 建议。</p>
+        <p className="text-gray-400 max-w-xl mx-auto sm:whitespace-nowrap">粘贴 GitHub PR 链接，AI 自动分析代码变更，识别风险，生成 Review 建议。</p>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
