@@ -39,7 +39,6 @@ export default function Dashboard({ username }: { username: string }) {
     const done: string[] = []
     for (let i = 0; i < reqs.length; i++) {
       setStage(0)
-      setState({ loading: true, error: null, result: null })
       const timer = setInterval(() => { setStage((s) => Math.min(s + 1, 3)) }, 3000)
       try {
         const result: ReviewResult = await submitReview(reqs[i])
@@ -52,7 +51,9 @@ export default function Dashboard({ username }: { username: string }) {
         })
         done.push(result.pr_title)
         setBatchDone([...done])
-        setState({ loading: false, error: null, result })
+        const rows = await fetchHistory()
+        setHistory(rows.map(toEntry))
+        setState({ loading: i < reqs.length - 1, error: null, result })
       } catch (err) {
         clearInterval(timer)
         setState({ loading: false, error: (err instanceof Error ? err.message : '未知错误'), result: null })
@@ -60,8 +61,6 @@ export default function Dashboard({ username }: { username: string }) {
       }
     }
     setBatchDone([])
-    const rows = await fetchHistory()
-    setHistory(rows.map(toEntry))
   }, [])
 
   const handleSubmit = useCallback(async (req: ReviewRequest) => {
