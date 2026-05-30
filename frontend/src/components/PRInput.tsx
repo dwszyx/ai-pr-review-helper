@@ -106,7 +106,7 @@ export default function PRInput({ onSubmit, onBatchSubmit, loading, username }: 
     : prUrl.includes('github.com') && prUrl.includes('pull')
 
   return (
-    <form onSubmit={handleSubmit} className="max-w-2xl mx-auto bg-gray-900 border border-gray-800 rounded-xl p-6 space-y-4">
+    <form onSubmit={handleSubmit} className="max-w-2xl mx-auto bg-gray-900 border border-gray-800 rounded-xl p-4 sm:p-6 space-y-3 sm:space-y-4">
       {/* PR URL */}
       <div ref={urlDropdownRef} className="relative">
         <div className="flex items-center justify-between mb-1.5">
