@@ -1,66 +1,79 @@
 # AI PR Review 助手
 
-一个以 AI 辅助分析为核心的 GitHub Pull Request 代码评审工具，帮助开发者提升 PR Review 的效率与质量。
+AI 辅助的 GitHub Pull Request 代码评审工具。输入 PR 链接，自动获取代码变更并智能分析，生成结构化的 Review 报告。
 
-## 核心功能
+## 功能概览
 
-- **PR 变更总结**：AI 自动分析 PR 的整体目的、影响范围和关键变更，生成简洁可读的中文摘要
-- **风险代码识别**：自动检测安全漏洞、空指针、竞态条件、SQL注入、XSS、硬编码凭证、异常处理缺失、性能隐患等
-- **Review 建议生成**：针对代码质量（命名、结构、可测试性）提出可操作的中文改进建议
-- **逐文件分析**：每个变更文件的变更概要及风险评级
-- **Diff 可视化**：Monaco Editor 语法高亮的代码差异对比，AI 建议内联展示
-- **多模型支持**：DeepSeek V4 Pro / Flash、Claude Sonnet / Opus、GPT-4o 自由切换
-- **API Key 记忆**：浏览器本地存储用过的 Key，切换免重复输入
-- **PR URL 记忆**：审查过的 PR 链接自动记录，点击即可复用
-- **默认 Key 配置**：后台配置默认 API Key 和 GitHub Token，开箱即用
+| 功能 | 说明 |
+|------|------|
+| PR 变更总结 | AI 自动分析 PR 目的、影响范围，生成中文摘要 |
+| 风险代码识别 | 按语言定制规则检测安全漏洞、Bug、性能问题 |
+| Review 建议生成 | 针对代码质量提出可操作的中文改进建议 |
+| 逐文件分析 | 每个文件的变更概要及风险评级 |
+| 批量审查 | 一次输入多个 PR，逐个自动分析 |
+| 多模型切换 | DeepSeek Pro/Flash、智谱 GLM 系列、Claude、GPT-4o |
+| 用户系统 | 注册登录，数据跨设备 MySQL 同步 |
+| 导出报告 | 一键下载纯文本 Review 报告 |
 
-## 技术架构
+## 系统设计
+
+### 技术架构
 
 ```
-浏览器 (React)
-  │  POST /api/review
+浏览器 (React + TypeScript + Tailwind)
+  │  POST /api/review (JWT 认证)
   ▼
-FastAPI 后端
-  ├── GitHub Service ── GitHub REST API (获取 PR 数据)
-  └── AI Service ── DeepSeek / Claude / GPT (智能分析)
+FastAPI 后端 (Python 3.11+)
+  ├── GitHub Service ── REST API 获取 PR 元数据与 diff
+  ├── AI Service ── 多模型自动路由 (Anthropic / OpenAI 兼容)
+  └── 数据层 ── SQLite (用户) + MySQL 8.0 (审查记录)
 ```
 
 ### 模型选择
 
-默认使用 DeepSeek V4 Pro，同时支持：
+系统采用多 Provider 架构，根据模型名称前缀自动路由至对应 API：
 
-| 模型 | API 后端 | 特点 |
-|------|----------|------|
-| DeepSeek V4 Pro | api.deepseek.com | 高精度，适合复杂代码审查 |
-| DeepSeek V4 Pro (1M) | api.deepseek.com | Pro 版 + 100万上下文 |
-| DeepSeek V4 Flash | api.deepseek.com | 快速响应，低成本 |
-| DeepSeek V4 Flash (1M) | api.deepseek.com | Flash 版 + 100万上下文 |
-| Claude Sonnet 4.6 | Anthropic | 代码理解深度、200K tokens |
-| Claude Opus 4.7 | Anthropic | 最强推理能力 |
-| GPT-4o | OpenAI | OpenAI 生态兼容 |
+| 模型 | 路由 | 适用场景 |
+|------|------|----------|
+| DeepSeek V4 Pro | api.deepseek.com | 默认选择，中文优化，性价比高 |
+| DeepSeek V4 Flash | api.deepseek.com | 快速响应，简单审查 |
+| 智谱 GLM-4 系列 | open.bigmodel.cn | 免费额度高，国产合规 |
+| Claude Sonnet / Opus | Anthropic API | 代码理解深度，复杂逻辑 |
+| GPT-4o | OpenAI API | 生态兼容 |
 
-模型通过名称前缀自动路由至对应 API，扩展新模型无需修改路由逻辑。
+模型名作为请求参数动态传入，无需修改后端代码即可扩展新模型。智谱模型自动缩减 50% 上下文以加速响应。
 
 ### 上下文获取方式
 
-1. **PR Metadata**：通过 GitHub REST API 获取 PR 标题、描述、变更统计
-2. **文件级 Diff**：逐文件获取 patch 数据，保留完整 diff 上下文
-3. **截断策略**：对超大文件（>8000字符）和超大 PR（>180000字符）智能截断
-4. **结构化 Prompt**：中文系统提示词引导 LLM 输出可解析的 JSON 结果
+1. **PR 元数据**：通过 GitHub REST API 获取标题、描述、变更统计
+2. **文件级 Diff**：逐文件获取 unified diff patch，保留完整上下文
+3. **智能截断**：单文件 >3000 字符、总量 >80000 字符时截断，确保核心逻辑不丢失
+4. **结构化 Prompt**：中文化分段 System Prompt，按语言定制检测规则，引导模型输出标准化 JSON
 
-### 误报与漏报控制
+### 分析准确性保障
 
-- **Prompt 工程**：系统提示词要求"仅报告真实问题，不产生误报"
-- **严重等级分类**：critical / high / medium / low / info 五级分类
-- **多模型交叉验证（扩展方向）**：未来可引入多模型投票机制
+- **语言定制规则**：Python 检测 asyncio/异常处理，JS/TS 检测 Promise/XSS/React 竞态，Go 检测 goroutine/error 泄漏
+- **通用安全检测**：SQL 注入、硬编码凭证、路径遍历、命令注入、不安全反序列化
+- **误报控制**：系统提示词明确要求"仅报告真实问题"，severity 五级分类（critical/high/medium/low/info）
+- **JSON 容错解析**：自动修复 AI 输出中的格式问题（尾逗号、换行、Markdown 包裹）
+- **失败重试**：API 调用指数退避重试（1s/2s/4s，最多 3 次）
 
-### 未来扩展
+### 响应速度优化
 
-- **多模型交叉验证**：同时调用两个不同模型，交叉比对风险项
-- **Review 历史学习**：记录采纳/忽略的 Review 建议，个性化推荐
-- **CI/CD 集成**：作为 GitHub App 直接集成到 PR 流程中
-- **自定义规则引擎**：支持团队自定义代码规范检查规则
+- 上下文智能截断，减少 Token 消耗
+- max_tokens 限制 4096，平衡输出完整性与速度
+- 请求锁防并发，避免 API 超额限流
+- 智谱模型自动使用更小上下文（1.5K/文件、50K/总量）
+- Diff 纯文本渲染替代 Monaco Editor，页面秒开
+
+### 未来扩展方向
+
+- **GitHub App 集成**：作为 CI/CD 环节自动触发，评论直接同步至 PR
+- **多模型交叉验证**：两模型并行分析，交叉比对降低单一模型偏见
+- **Review 偏好学习**：记录开发者采纳/忽略的建议，个性化推荐
+- **自定义规则引擎**：团队级代码规范检查，支持正则/AST 规则
 - **增量分析**：对比多次 commit，仅分析增量变更
+- **多语言增强**：支持 Rust、Java、C++ 等更多语言的定制规则
 
 ## 快速开始
 
@@ -68,24 +81,18 @@ FastAPI 后端
 
 - Python 3.11+
 - Node.js 18+
-- npm
+- MySQL 8.0
 
-### 后端启动
+### 后端
 
 ```bash
 cd backend
-python -m venv venv
-source venv/bin/activate  # Windows: venv\Scripts\activate
 pip install -r requirements.txt
-
-# 配置环境变量
-cp .env.example .env
-# 编辑 .env 填入你的 API Key 和 GitHub Token
-
+cp .env.example .env  # 编辑填入 API Key
 python -m uvicorn app.main:app --reload
 ```
 
-### 前端启动
+### 前端
 
 ```bash
 cd frontend
@@ -93,80 +100,57 @@ npm install
 npm run dev
 ```
 
-### 环境变量
+浏览器访问 `http://localhost:5173`，注册账号后即可使用。
 
-| 变量 | 说明 | 默认值 |
-|------|------|--------|
-| `DEFAULT_API_KEY` | 默认 AI API Key | - |
-| `GITHUB_TOKEN` | GitHub Personal Access Token | - |
-| `DEFAULT_MODEL` | 默认模型 | `deepseek-v4-pro` |
-| `ANTHROPIC_API_KEY` | Anthropic API Key（可选） | - |
-| `OPENAI_API_KEY` | OpenAI API Key（可选） | - |
-| `MAX_DIFF_SIZE` | 最大 diff 字符数 | `180000` |
-
-### Docker 部署
+### Docker
 
 ```bash
 cp backend/.env.example backend/.env
-# 编辑 backend/.env 填入配置
 docker compose up -d
-# 访问 http://localhost
 ```
 
-### 使用方式
+### 环境变量
 
-1. 浏览器访问 `http://localhost:5173`
-2. 粘贴 GitHub PR URL
-3. 选择模型（默认 DeepSeek V4 Pro）
-4. API Key 可选填（已配置默认 Key 则无需填写）
-5. 点击「开始审查」，等待 AI 分析完成
-6. 查看审查结果：摘要、风险项、改进建议、代码 Diff
-
-## Demo 视频
-
-[Demo 视频链接](https://your-demo-link.com)
+| 变量 | 说明 |
+|------|------|
+| `DEFAULT_API_KEY` | 默认 AI API Key |
+| `GITHUB_TOKEN` | GitHub Personal Access Token |
+| `MYSQL_USER` / `MYSQL_PASSWORD` | MySQL 连接信息 |
+| `JWT_SECRET` | JWT 签名密钥 |
 
 ## 项目结构
 
 ```
-ai-pr-review-helper/
 ├── backend/
 │   ├── app/
-│   │   ├── api/routes.py       # API 路由
-│   │   ├── models/schemas.py   # Pydantic 数据模型
-│   │   ├── services/
-│   │   │   ├── github_svc.py   # GitHub REST API 集成
-│   │   │   └── reviewer.py     # AI 审查引擎（多模型路由）
-│   │   ├── config.py           # 配置管理
-│   │   └── main.py             # FastAPI 入口
-│   ├── .env.example            # 环境变量模板
+│   │   ├── api/           # API 路由 (review, auth, data)
+│   │   ├── auth/          # 认证模块 (JWT, 密码)
+│   │   ├── models/        # Pydantic Schema
+│   │   ├── services/      # GitHub + AI 服务
+│   │   └── config.py
 │   ├── Dockerfile
 │   └── requirements.txt
 ├── frontend/
 │   ├── src/
-│   │   ├── components/
-│   │   │   ├── Layout.tsx      # 页面布局
-│   │   │   ├── PRInput.tsx     # PR 输入表单 + 模型选择 + 历史记录
-│   │   │   └── DiffViewer.tsx  # Monaco Editor 代码差异查看器
-│   │   ├── pages/
-│   │   │   └── Dashboard.tsx   # 审查结果展示
-│   │   ├── services/api.ts     # API 调用层
-│   │   └── types/index.ts      # TypeScript 类型定义
-│   ├── Dockerfile
-│   ├── nginx.conf
+│   │   ├── components/    # PRInput, DiffViewer, HistoryPanel
+│   │   ├── pages/         # Dashboard, Login, Register
+│   │   └── services/      # API 调用 + 认证上下文
+│   ├── Dockerfile + nginx.conf
 │   └── vite.config.ts
 ├── docker-compose.yml
 └── README.md
 ```
 
-## Git 工作流
+## 开发规范
 
-本项目严格遵循议题要求：
-
-- 每个功能模块独立 PR，粒度尽可能小
-- PR 标题与描述包含：功能描述、实现思路、测试方式
-- 全周期持续交付，commit 时间戳分布在开发周期内
+- 每个功能独立 PR，粒度尽可能小
+- PR 描述包含功能说明、实现思路、测试方式
+- Commit 时间戳分布在开发周期内，全周期持续交付
 - 主分支代码保持可运行状态
+
+## Demo 视频
+
+[Demo 视频链接](https://your-demo-link.com)
 
 ## 开源协议
 
