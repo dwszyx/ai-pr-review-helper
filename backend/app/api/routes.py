@@ -27,9 +27,6 @@ async def get_pr_info(request: ReviewRequest, user: dict = Depends(get_current_u
 
 @router.post("/review", response_model=ReviewResult)
 async def review_pr(request: ReviewRequest, user: dict = Depends(get_current_user)):
-    if review_lock.locked():
-        raise HTTPException(status_code=429, detail="有其他审查正在进行中，请稍后重试")
-
     api_key = request.api_key or config.DEFAULT_API_KEY
     if not api_key:
         raise HTTPException(status_code=400, detail="未提供 API Key")
