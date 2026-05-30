@@ -217,4 +217,4 @@ class AIRreviewer:
         try:
             return json.loads(raw)
         except json.JSONDecodeError as e:
-            raise ValueError(f"JSON解析失败: {e.msg} at line {e.lineno}, col {e.col}. 原始内容前500字: {raw[:500]}")
+            raise ValueError(f"JSON解析失败: {e.msg} (行{e.lineno}). 原始内容前500字: {raw[:500]}")
