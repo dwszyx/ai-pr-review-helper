@@ -59,6 +59,8 @@ export default function Dashboard({ username }: { username: string }) {
     const rows = await fetchHistory()
     setHistory(rows.map(toEntry))
   }, [])
+
+  const handleSubmit = useCallback(async (req: ReviewRequest) => {
     setState({ loading: true, error: null, result: null })
     setStage(0)
     const timer = setInterval(() => { setStage((s) => Math.min(s + 1, 3)) }, 3000)
@@ -144,7 +146,7 @@ export default function Dashboard({ username }: { username: string }) {
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
-        <div className="lg:col-span-2"><PRInput onSubmit={handleSubmit} loading={loading} username={username} /></div>
+        <div className="lg:col-span-2"><PRInput onSubmit={handleSubmit} onBatchSubmit={handleBatchSubmit} loading={loading} username={username} /></div>
         <div><HistoryPanel history={history} onSelect={handleSelect} onDelete={handleDelete} onClear={handleClear} selectedId={selectedId} /></div>
       </div>
 
