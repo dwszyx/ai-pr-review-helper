@@ -4,6 +4,7 @@ import { fetchKeys, saveKeyToDB, deleteKeyFromDB, type KeyRecord } from '../serv
 
 interface Props {
   onSubmit: (req: ReviewRequest) => void
+  onBatchSubmit: (reqs: ReviewRequest[]) => void
   loading: boolean
   username: string
 }
@@ -33,7 +34,7 @@ const MODELS = [
   { value: 'gpt-4o', label: 'GPT-4o' },
 ]
 
-export default function PRInput({ onSubmit, loading, username }: Props) {
+export default function PRInput({ onSubmit, onBatchSubmit, loading, username }: Props) {
   const URLS_STORAGE = `${PREFIX}:${username}:urls`
 
   const [prUrl, setPrUrl] = useState('')
@@ -52,7 +53,8 @@ export default function PRInput({ onSubmit, loading, username }: Props) {
     } catch { return [] }
   })
   const [showKeyDropdown, setShowKeyDropdown] = useState(false)
-  const [showUrlDropdown, setShowUrlDropdown] = useState(false)
+  const [batchMode, setBatchMode] = useState(false)
+  const [batchUrls, setBatchUrls] = useState('')
   const keyDropdownRef = useRef<HTMLDivElement>(null)
   const urlDropdownRef = useRef<HTMLDivElement>(null)
 
@@ -71,31 +73,50 @@ export default function PRInput({ onSubmit, loading, username }: Props) {
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
-    if (!prUrl.trim()) return
-
     const key = apiKey.trim()
     if (key && !savedKeys.some((k) => k.key_value === key)) {
       saveKeyToDB(key, getProviderLabel(model))
       setSavedKeys((prev) => [{ id: 0, key_value: key, provider: getProviderLabel(model), created_at: '' }, ...prev])
     }
 
-    const url = prUrl.trim()
-    if (!savedUrls.includes(url)) {
-      const updated = [url, ...savedUrls].slice(0, 20)
-      setSavedUrls(updated)
-      localStorage.setItem(URLS_STORAGE, JSON.stringify(updated))
+    if (batchMode) {
+      const urls = batchUrls.split('\n').map((u) => u.trim()).filter((u) => u.includes('github.com') && u.includes('pull'))
+      if (urls.length === 0) return
+      onBatchSubmit(urls.map((url) => ({ pr_url: url, github_token: githubToken.trim() || undefined, api_key: key || undefined, model })))
+    } else {
+      if (!prUrl.trim() || !prUrl.includes('github.com') || !prUrl.includes('pull')) return
+      const url = prUrl.trim()
+      if (!savedUrls.includes(url)) {
+        const updated = [url, ...savedUrls].slice(0, 20)
+        setSavedUrls(updated)
+        localStorage.setItem(URLS_STORAGE, JSON.stringify(updated))
+      }
+      onSubmit({ pr_url: url, github_token: githubToken.trim() || undefined, api_key: key || undefined, model })
     }
-
-    onSubmit({ pr_url: url, github_token: githubToken.trim() || undefined, api_key: key || undefined, model })
   }
 
-  const isValid = prUrl.includes('github.com') && prUrl.includes('pull')
+  const isValid = batchMode
+    ? batchUrls.split('\n').some((u) => u.includes('github.com') && u.includes('pull'))
+    : prUrl.includes('github.com') && prUrl.includes('pull')
 
   return (
     <form onSubmit={handleSubmit} className="max-w-2xl mx-auto bg-gray-900 border border-gray-800 rounded-xl p-6 space-y-4">
       {/* PR URL */}
       <div ref={urlDropdownRef} className="relative">
-        <label className="block text-sm font-medium text-gray-300 mb-1.5">GitHub PR URL <span className="text-red-400">*</span></label>
+        <div className="flex items-center justify-between mb-1.5">
+          <label className="text-sm font-medium text-gray-300">GitHub PR URL <span className="text-red-400">*</span></label>
+          <button type="button" onClick={() => setBatchMode(!batchMode)}
+            className={`text-xs px-2 py-0.5 rounded transition-colors ${batchMode ? 'bg-purple-600 text-white' : 'bg-gray-800 text-gray-400 hover:text-gray-200'}`}>
+            批量
+          </button>
+        </div>
+        {batchMode ? (
+          <textarea value={batchUrls} onChange={(e) => setBatchUrls(e.target.value)}
+            placeholder="每行一个 PR URL：&#10;https://github.com/owner/repo/pull/123&#10;https://github.com/owner/repo/pull/456"
+            rows={4} name="batch-urls"
+            className="w-full bg-gray-800 border border-gray-700 rounded-lg px-4 py-2.5 text-sm text-gray-100 placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-purple-500/50 focus:border-purple-500 transition-colors resize-none"
+            disabled={loading} />
+        ) : (
         <div className="flex gap-2">
           <input type="url" value={prUrl} onChange={(e) => setPrUrl(e.target.value)}
             onFocus={() => savedUrls.length > 0 && setShowUrlDropdown(true)}
@@ -107,7 +128,8 @@ export default function PRInput({ onSubmit, loading, username }: Props) {
               className="px-3 bg-gray-800 border border-gray-700 rounded-lg text-gray-400 hover:text-gray-200 transition-colors">▼</button>
           )}
         </div>
-        {showUrlDropdown && savedUrls.length > 0 && (
+        )}
+        {!batchMode && showUrlDropdown && savedUrls.length > 0 && (
           <div className="absolute z-20 mt-1 w-full bg-gray-800 border border-gray-700 rounded-lg shadow-xl overflow-hidden max-h-48 overflow-y-auto" style={{ position: 'absolute', top: '100%' }}>
             {savedUrls.map((url) => (
               <div key={url} className="flex items-center hover:bg-gray-700/50">
