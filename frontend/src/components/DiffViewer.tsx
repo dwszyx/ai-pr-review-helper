@@ -20,11 +20,17 @@ export default function DiffViewer({ files, risks, suggestions }: Props) {
 
   const diffLines = useMemo(() => {
     if (!patch) return []
-    return patch.split('\n').map((line) => {
-      let type: 'add' | 'del' | 'ctx' | 'hdr' = 'ctx'
+    const lines = patch.split('\n')
+    // Skip trailing diff stats (e.g. "+1", "-1" at end of patch)
+    let end = lines.length
+    while (end > 0 && /^[+-]\d+$/.test(lines[end - 1].trim())) { end-- }
+    return lines.slice(0, end).filter((line) => {
+      if (line.startsWith('@@')) return false // skip hunk headers
+      return true
+    }).map((line) => {
+      let type: 'add' | 'del' | 'ctx' = 'ctx'
       if (line.startsWith('+') && !line.startsWith('+++')) type = 'add'
       else if (line.startsWith('-') && !line.startsWith('---')) type = 'del'
-      else if (line.startsWith('@@')) type = 'hdr'
       return { type, text: line }
     })
   }, [patch])
@@ -53,16 +59,13 @@ export default function DiffViewer({ files, risks, suggestions }: Props) {
             ) : (
               <pre className="p-4 whitespace-pre-wrap break-all">
                 {diffLines.map((line, i) => (
-                  <div key={i}
-                    className={`hover:bg-gray-800/30 ${line.type === 'add' ? '' : line.type === 'del' ? '' : line.type === 'hdr' ? 'text-blue-400 bg-gray-800/30 py-1' : 'text-gray-400'}`}>
+                  <div key={i} className="hover:bg-gray-800/30">
                     {line.type === 'add' ? (
-                      <span className="border-b-2 border-green-500 text-green-300">+ {line.text.slice(1)}</span>
+                      <span className="border-b-2 border-green-500 text-green-300">{line.text}</span>
                     ) : line.type === 'del' ? (
-                      <span className="line-through text-red-400/70">- {line.text.slice(1)}</span>
-                    ) : line.type === 'hdr' ? (
-                      <span>{line.text}</span>
+                      <span className="line-through text-red-400/70">{line.text}</span>
                     ) : (
-                      <span>{line.text}</span>
+                      <span className="text-gray-400">{line.text}</span>
                     )}
                   </div>
                 ))}
