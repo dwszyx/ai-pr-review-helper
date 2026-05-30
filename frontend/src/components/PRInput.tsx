@@ -123,7 +123,7 @@ export default function PRInput({ onSubmit, onBatchSubmit, loading, username }: 
           <textarea value={batchUrls} onChange={(e) => setBatchUrls(e.target.value)}
             placeholder="每行一个 PR URL：&#10;https://github.com/owner/repo/pull/123&#10;https://github.com/owner/repo/pull/456"
             rows={4} name="batch-urls"
-            className="w-full bg-gray-800 border border-gray-700 rounded-lg px-4 py-2.5 text-sm text-gray-100 placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-purple-500/50 focus:border-purple-500 transition-colors resize-none"
+            className="w-full bg-gray-800 border border-gray-700 rounded-lg px-4 py-2.5 text-sm text-gray-100 placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-purple-500/50 focus:border-purple-500 transition-colors resize-none custom-scrollbar"
             disabled={loading} />
           {savedUrls.length > 0 && (
             <div className="relative mt-2">
