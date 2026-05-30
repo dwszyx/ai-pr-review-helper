@@ -235,19 +235,29 @@ class AIRreviewer:
 
     def _parse_response(self, raw: str) -> dict:
         raw = raw.strip()
+        # Strip markdown fences
         if raw.startswith("```"):
             lines = raw.split("\n")
             if lines[0].startswith("```"):
                 lines = lines[1:]
-            if lines and lines[-1].startswith("```"):
+            if lines and lines[-1].strip().startswith("```"):
                 lines = lines[:-1]
             raw = "\n".join(lines)
 
+        # Extract JSON block
+        start = raw.find("{")
+        end = raw.rfind("}") + 1
+        if start != -1 and end > start:
+            raw = raw[start:end]
+
+        # Fix common AI JSON mistakes
+        raw = raw.replace("\n", " ")  # Remove newlines that break strings
+        # Fix trailing commas before ] or }
+        import re
+        raw = re.sub(r',\s*}', '}', raw)
+        raw = re.sub(r',\s*]', ']', raw)
+
         try:
             return json.loads(raw)
-        except json.JSONDecodeError:
-            start = raw.find("{")
-            end = raw.rfind("}") + 1
-            if start != -1 and end > start:
-                return json.loads(raw[start:end])
-            raise ValueError(f"Failed to parse AI response as JSON: {raw[:500]}")
+        except json.JSONDecodeError as e:
+            raise ValueError(f"JSON解析失败: {e.msg} at line {e.lineno}, col {e.col}. 原始内容前500字: {raw[:500]}")
