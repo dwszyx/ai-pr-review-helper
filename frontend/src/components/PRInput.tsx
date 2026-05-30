@@ -21,9 +21,7 @@ function getProviderLabel(model: string): string {
 
 const MODELS = [
   { value: 'deepseek-v4-pro', label: 'DeepSeek V4 Pro' },
-  { value: 'deepseek-v4-pro[1m]', label: 'DeepSeek V4 Pro (1M)' },
   { value: 'deepseek-v4-flash', label: 'DeepSeek V4 Flash' },
-  { value: 'deepseek-v4-flash[1m]', label: 'DeepSeek V4 Flash (1M)' },
   { value: 'glm-4.6v', label: '智谱 GLM-4.6V' },
   { value: 'glm-4.5-air', label: '智谱 GLM-4.5 Air' },
   { value: 'glm-4-plus', label: '智谱 GLM-4 Plus' },
