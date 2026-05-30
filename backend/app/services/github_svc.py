@@ -1,5 +1,6 @@
 import httpx
 from typing import Optional
+from app.config import config
 
 GITHUB_API_BASE = "https://api.github.com"
 
@@ -10,7 +11,8 @@ class GitHubService:
         headers = {"Accept": "application/vnd.github.v3+json"}
         if token:
             headers["Authorization"] = f"Bearer {token}"
-        self.client = httpx.AsyncClient(headers=headers, timeout=30.0, follow_redirects=True)
+        proxy = config.HTTP_PROXY if config.HTTP_PROXY else None
+        self.client = httpx.AsyncClient(headers=headers, timeout=30.0, follow_redirects=True, proxy=proxy)
 
     async def close(self):
         await self.client.aclose()
@@ -72,7 +74,8 @@ class GitHubService:
         headers = {"Accept": "application/vnd.github.v3.diff"}
         if self.token:
             headers["Authorization"] = f"Bearer {self.token}"
-        async with httpx.AsyncClient(headers=headers, timeout=30.0, follow_redirects=True) as client:
+        proxy = config.HTTP_PROXY if config.HTTP_PROXY else None
+        async with httpx.AsyncClient(headers=headers, timeout=30.0, follow_redirects=True, proxy=proxy) as client:
             resp = await client.get(url)
             resp.raise_for_status()
             return resp.text
