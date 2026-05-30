@@ -15,6 +15,7 @@ class Config:
     JWT_SECRET: str = os.getenv("JWT_SECRET", "ai-pr-reviewer-secret-change-me")
     MYSQL_USER: str = os.getenv("MYSQL_USER", "root")
     MYSQL_PASSWORD: str = os.getenv("MYSQL_PASSWORD", "123456")
+    HTTP_PROXY: str = os.getenv("HTTP_PROXY", "")
 
 
 config = Config()
