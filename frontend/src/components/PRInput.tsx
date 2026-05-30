@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
 import type { ReviewRequest } from '../types'
-import { fetchKeys, saveKeyToDB, deleteKeyFromDB, fetchUrls, saveUrlToDB, type KeyRecord } from '../services/api'
+import { fetchKeys, saveKeyToDB, deleteKeyFromDB, fetchUrls, saveUrlToDB, deleteUrlFromDB, type KeyRecord } from '../services/api'
 
 interface Props {
   onSubmit: (req: ReviewRequest) => void
@@ -120,11 +120,17 @@ export default function PRInput({ onSubmit, onBatchSubmit, loading, username }: 
               {showUrlDropdown && (
                 <div className="absolute z-20 mt-1 w-full bg-gray-800 border border-gray-700 rounded-lg shadow-xl overflow-hidden max-h-40 overflow-y-auto">
                   {savedUrls.map((item) => (
-                    <button key={item.url} type="button"
-                      onClick={() => { setBatchUrls((prev) => prev ? prev + '\n' + url : url); setShowUrlDropdown(false) }}
-                      className="w-full text-left px-4 py-2 text-sm text-gray-300 hover:bg-gray-700/50 transition-colors truncate">
-                      {item.url.replace('https://github.com/', '')}
-                    </button>
+                    <div key={item.url} className="flex items-center hover:bg-gray-700/50">
+                      <button type="button"
+                        onClick={() => { setBatchUrls((prev) => prev ? prev + '\n' + item.url : item.url); setShowUrlDropdown(false) }}
+                        className="flex-1 text-left px-4 py-2 text-sm text-gray-300 truncate">
+                        {item.url.replace('https://github.com/', '')}
+                      </button>
+                      <button type="button" onClick={() => {
+                        if (item.id) deleteUrlFromDB(item.id)
+                        setSavedUrls((prev) => prev.filter((u) => u.url !== item.url))
+                      }} className="px-2 text-gray-500 hover:text-red-400 text-xs shrink-0">✕</button>
+                    </div>
                   ))}
                 </div>
               )}
@@ -151,6 +157,7 @@ export default function PRInput({ onSubmit, onBatchSubmit, loading, username }: 
                 <button type="button" onClick={() => { setPrUrl(item.url); setShowUrlDropdown(false) }}
                   className="flex-1 text-left px-4 py-2 text-sm text-gray-300 truncate">{item.url.replace('https://github.com/', '')}</button>
                 <button type="button" onClick={() => {
+                  if (item.id) deleteUrlFromDB(item.id)
                   const updated = savedUrls.filter(u => u.url !== item.url); setSavedUrls(updated)
                 }} className="px-2 text-gray-500 hover:text-red-400 text-xs shrink-0">✕</button>
               </div>
