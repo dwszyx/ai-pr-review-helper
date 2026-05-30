@@ -53,7 +53,21 @@ export default function DiffViewer({ files, risks, suggestions }: Props) {
         </div>
 
         <div className="flex flex-col md:flex-row">
-          <div className="flex-1 min-w-0 font-mono text-sm leading-6 overflow-auto max-h-[500px] bg-gray-950">
+          {/* AI Issues - show first on mobile */}
+          <div className="md:hidden w-full border-b border-gray-800 p-3 max-h-40 overflow-y-auto">
+            {(fileIssues.risks.length > 0 || fileIssues.suggestions.length > 0) ? (
+              <div className="space-y-2">
+                {fileIssues.risks.map((risk, i) => (
+                  <div key={i} className="bg-gray-800/50 rounded-lg p-2">
+                    <span className={`px-1.5 py-0.5 text-[10px] font-medium rounded ${risk.severity === 'critical' ? 'bg-red-900/50 text-red-400' : 'bg-orange-900/50 text-orange-400'}`}>{risk.severity}</span>
+                    <span className="text-xs text-gray-300 ml-1">{risk.title}</span>
+                  </div>
+                ))}
+              </div>
+            ) : (<p className="text-xs text-gray-500">无 AI 标注</p>)}
+          </div>
+
+          <div className="flex-1 min-w-0 font-mono text-sm leading-6 overflow-auto max-h-96 sm:max-h-[500px] bg-gray-950 overscroll-contain">
             {diffLines.length === 0 ? (
               <div className="h-[200px] flex items-center justify-center text-gray-500 text-sm">无变更内容</div>
             ) : (
@@ -73,7 +87,7 @@ export default function DiffViewer({ files, risks, suggestions }: Props) {
             )}
           </div>
 
-          <div className="w-full md:w-80 shrink-0 border-t md:border-t-0 md:border-l border-gray-800 p-4 overflow-y-auto max-h-[300px] md:max-h-[500px]">
+          <div className="hidden md:block w-80 shrink-0 border-l border-gray-800 p-4 overflow-y-auto max-h-[500px]">
             {(fileIssues.risks.length > 0 || fileIssues.suggestions.length > 0) ? (
               <div className="space-y-3">
                 {fileIssues.risks.map((risk, i) => (
