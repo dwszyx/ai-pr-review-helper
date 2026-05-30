@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
 import type { ReviewRequest } from '../types'
-import { fetchKeys, saveKeyToDB, deleteKeyFromDB, type KeyRecord } from '../services/api'
+import { fetchKeys, saveKeyToDB, deleteKeyFromDB, fetchUrls, saveUrlToDB, type KeyRecord } from '../services/api'
 
 interface Props {
   onSubmit: (req: ReviewRequest) => void
@@ -33,23 +33,12 @@ const MODELS = [
 ]
 
 export default function PRInput({ onSubmit, onBatchSubmit, loading, username }: Props) {
-  const URLS_STORAGE = `${PREFIX}:${username}:urls`
-
   const [prUrl, setPrUrl] = useState('')
   const [githubToken, setGithubToken] = useState('')
   const [apiKey, setApiKey] = useState('')
   const [model, setModel] = useState('deepseek-v4-pro')
   const [savedKeys, setSavedKeys] = useState<KeyRecord[]>([])
-  const [savedUrls, setSavedUrls] = useState<string[]>(() => {
-    try {
-      const raw = localStorage.getItem(URLS_STORAGE)
-      if (!raw) {
-        const old = localStorage.getItem('ai-pr-reviewer-urls')
-        if (old) { localStorage.setItem(URLS_STORAGE, old); localStorage.removeItem('ai-pr-reviewer-urls'); return JSON.parse(old) }
-      }
-      return raw ? JSON.parse(raw) : []
-    } catch { return [] }
-  })
+  const [savedUrls, setSavedUrls] = useState<{ id: number; url: string }[]>([])
   const [showKeyDropdown, setShowKeyDropdown] = useState(false)
   const [showUrlDropdown, setShowUrlDropdown] = useState(false)
   const [batchMode, setBatchMode] = useState(false)
@@ -82,20 +71,20 @@ export default function PRInput({ onSubmit, onBatchSubmit, loading, username }: 
       const urls = batchUrls.split('\n').map((u) => u.trim()).filter((u) => u.includes('github.com') && u.includes('pull'))
       if (urls.length === 0) return
       // Save batch URLs to history
-      const newUrls = urls.filter((u) => !savedUrls.includes(u))
+      urls.forEach((u) => { saveUrlToDB(u) })
+      const newUrls = urls.filter((u) => !savedUrls.some((s) => s.url === u))
       if (newUrls.length > 0) {
-        const updated = [...newUrls, ...savedUrls].slice(0, 20)
+        const updated = [...newUrls.map((u) => ({ id: 0, url: u })), ...savedUrls].slice(0, 20)
         setSavedUrls(updated)
-        localStorage.setItem(URLS_STORAGE, JSON.stringify(updated))
       }
       onBatchSubmit(urls.map((url) => ({ pr_url: url, github_token: githubToken.trim() || undefined, api_key: key || undefined, model })))
     } else {
       if (!prUrl.trim() || !prUrl.includes('github.com') || !prUrl.includes('pull')) return
       const url = prUrl.trim()
-      if (!savedUrls.includes(url)) {
-        const updated = [url, ...savedUrls].slice(0, 20)
+      saveUrlToDB(url)
+      if (!savedUrls.some((s) => s.url === url)) {
+        const updated = [{ id: 0, url }, ...savedUrls].slice(0, 20)
         setSavedUrls(updated)
-        localStorage.setItem(URLS_STORAGE, JSON.stringify(updated))
       }
       onSubmit({ pr_url: url, github_token: githubToken.trim() || undefined, api_key: key || undefined, model })
     }
@@ -129,8 +118,8 @@ export default function PRInput({ onSubmit, onBatchSubmit, loading, username }: 
                 className="text-xs text-gray-400 hover:text-gray-200">▼ 历史记录 ({savedUrls.length})</button>
               {showUrlDropdown && (
                 <div className="absolute z-20 mt-1 w-full bg-gray-800 border border-gray-700 rounded-lg shadow-xl overflow-hidden max-h-40 overflow-y-auto">
-                  {savedUrls.map((url) => (
-                    <button key={url} type="button"
+                  {savedUrls.map((item) => (
+                    <button key={item.url} type="button"
                       onClick={() => { setBatchUrls((prev) => prev ? prev + '\n' + url : url); setShowUrlDropdown(false) }}
                       className="w-full text-left px-4 py-2 text-sm text-gray-300 hover:bg-gray-700/50 transition-colors truncate">
                       {url.replace('https://github.com/', '')}
@@ -156,13 +145,12 @@ export default function PRInput({ onSubmit, onBatchSubmit, loading, username }: 
         )}
         {!batchMode && showUrlDropdown && savedUrls.length > 0 && (
           <div className="absolute z-20 mt-1 w-full bg-gray-800 border border-gray-700 rounded-lg shadow-xl overflow-hidden max-h-48 overflow-y-auto" style={{ position: 'absolute', top: '100%' }}>
-            {savedUrls.map((url) => (
-              <div key={url} className="flex items-center hover:bg-gray-700/50">
-                <button type="button" onClick={() => { setPrUrl(url); setShowUrlDropdown(false) }}
-                  className="flex-1 text-left px-4 py-2 text-sm text-gray-300 truncate">{url.replace('https://github.com/', '')}</button>
+            {savedUrls.map((item) => (
+              <div key={item.url} className="flex items-center hover:bg-gray-700/50">
+                <button type="button" onClick={() => { setPrUrl(item.url); setShowUrlDropdown(false) }}
+                  className="flex-1 text-left px-4 py-2 text-sm text-gray-300 truncate">{item.url.replace('https://github.com/', '')}</button>
                 <button type="button" onClick={() => {
-                  const updated = savedUrls.filter(u => u !== url); setSavedUrls(updated)
-                  localStorage.setItem(URLS_STORAGE, JSON.stringify(updated))
+                  const updated = savedUrls.filter(u => u.url !== item.url); setSavedUrls(updated)
                 }} className="px-2 text-gray-500 hover:text-red-400 text-xs shrink-0">✕</button>
               </div>
             ))}
