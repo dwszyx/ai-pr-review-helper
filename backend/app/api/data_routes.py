@@ -102,3 +102,37 @@ def clear_history(user: dict = Depends(get_current_user)):
     conn.commit()
     conn.close()
     return {"status": "ok"}
+
+
+# ─── URL History ───
+
+@router.get("/urls")
+def list_urls(user: dict = Depends(get_current_user)):
+    conn = get_mysql()
+    c = conn.cursor()
+    c.execute("SELECT id, url FROM url_history WHERE user_id = %s ORDER BY created_at DESC LIMIT 20", (user["sub"],))
+    rows = c.fetchall()
+    conn.close()
+    return rows
+
+
+@router.post("/urls")
+def save_url(req: dict, user: dict = Depends(get_current_user)):
+    conn = get_mysql()
+    c = conn.cursor()
+    c.execute("SELECT id FROM url_history WHERE user_id = %s AND url = %s", (user["sub"], req["url"]))
+    if not c.fetchone():
+        c.execute("INSERT INTO url_history (user_id, url) VALUES (%s, %s)", (user["sub"], req["url"]))
+        conn.commit()
+    conn.close()
+    return {"status": "ok"}
+
+
+@router.delete("/urls/{url_id}")
+def delete_url(url_id: int, user: dict = Depends(get_current_user)):
+    conn = get_mysql()
+    c = conn.cursor()
+    c.execute("DELETE FROM url_history WHERE id = %s AND user_id = %s", (url_id, user["sub"]))
+    conn.commit()
+    conn.close()
+    return {"status": "ok"}

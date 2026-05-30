@@ -120,3 +120,23 @@ export async function deleteHistoryFromDB(entryId: number): Promise<void> {
 export async function clearHistoryFromDB(): Promise<void> {
   await authFetch('/api/data/history', { method: 'DELETE' })
 }
+
+// ─── URL History (MySQL backed) ───
+
+export async function fetchUrls(): Promise<{ id: number; url: string }[]> {
+  const res = await authFetch('/api/data/urls')
+  if (!res.ok) return []
+  return res.json()
+}
+
+export async function saveUrlToDB(url: string): Promise<void> {
+  await authFetch('/api/data/urls', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ url }),
+  })
+}
+
+export async function deleteUrlFromDB(urlId: number): Promise<void> {
+  await authFetch(`/api/data/urls/${urlId}`, { method: 'DELETE' })
+}
