@@ -176,6 +176,7 @@ export default function Dashboard({ username }: { username: string }) {
             {stages.map((s, i) => (<span key={i} className={i <= stage ? 'text-purple-400' : ''}>{s}</span>))}
           </div>
         </div>
+        </div>
       )}
 
       {error && (
