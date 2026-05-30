@@ -33,7 +33,10 @@ export default function Dashboard({ username }: { username: string }) {
 
   const [severityFilter, setSeverityFilter] = useState<string>('all')
 
+  const [batchDone, setBatchDone] = useState<string[]>([])
+
   const handleBatchSubmit = useCallback(async (reqs: ReviewRequest[]) => {
+    const done: string[] = []
     for (let i = 0; i < reqs.length; i++) {
       setStage(0)
       setState({ loading: true, error: null, result: null })
@@ -47,15 +50,16 @@ export default function Dashboard({ username }: { username: string }) {
           deletions: result.deletions, changed_files: result.changed_files,
           result_json: JSON.stringify(result),
         })
-        if (i === reqs.length - 1) {
-          setState({ loading: false, error: null, result })
-        }
+        done.push(result.pr_title)
+        setBatchDone([...done])
+        setState({ loading: false, error: null, result })
       } catch (err) {
         clearInterval(timer)
         setState({ loading: false, error: (err instanceof Error ? err.message : '未知错误'), result: null })
         break
       }
     }
+    setBatchDone([])
     const rows = await fetchHistory()
     setHistory(rows.map(toEntry))
   }, [])
@@ -151,7 +155,16 @@ export default function Dashboard({ username }: { username: string }) {
       </div>
 
       {loading && (
-        <div className="max-w-2xl mx-auto bg-gray-900 border border-gray-800 rounded-xl p-8">
+        <div className="max-w-2xl mx-auto space-y-4">
+          {batchDone.length > 0 && (
+            <div className="bg-gray-900 border border-gray-800 rounded-xl p-4">
+              <p className="text-sm text-gray-400 mb-2">已完成 {batchDone.length} 个审查：</p>
+              {batchDone.map((t, i) => (
+                <p key={i} className="text-xs text-green-400">✓ {t}</p>
+              ))}
+            </div>
+          )}
+          <div className="bg-gray-900 border border-gray-800 rounded-xl p-8">
           <div className="flex items-center gap-4 mb-6">
             <div className="w-10 h-10 border-4 border-purple-500/30 border-t-purple-400 rounded-full animate-spin shrink-0" />
             <p className="text-gray-300 text-lg">{stages[stage]}</p>
