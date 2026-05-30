@@ -36,6 +36,7 @@ export default function Dashboard({ username }: { username: string }) {
   const [batchDone, setBatchDone] = useState<string[]>([])
 
   const handleBatchSubmit = useCallback(async (reqs: ReviewRequest[]) => {
+    setState({ loading: true, error: null, result: null })
     const done: string[] = []
     for (let i = 0; i < reqs.length; i++) {
       setStage(0)
