@@ -33,7 +33,32 @@ export default function Dashboard({ username }: { username: string }) {
 
   const [severityFilter, setSeverityFilter] = useState<string>('all')
 
-  const handleSubmit = useCallback(async (req: ReviewRequest) => {
+  const handleBatchSubmit = useCallback(async (reqs: ReviewRequest[]) => {
+    for (let i = 0; i < reqs.length; i++) {
+      setStage(0)
+      setState({ loading: true, error: null, result: null })
+      const timer = setInterval(() => { setStage((s) => Math.min(s + 1, 3)) }, 3000)
+      try {
+        const result: ReviewResult = await submitReview(reqs[i])
+        clearInterval(timer)
+        await saveHistoryToDB({
+          pr_url: result.pr_url, pr_title: result.pr_title, repo: result.repo,
+          model: result.model, summary: result.summary, additions: result.additions,
+          deletions: result.deletions, changed_files: result.changed_files,
+          result_json: JSON.stringify(result),
+        })
+        if (i === reqs.length - 1) {
+          setState({ loading: false, error: null, result })
+        }
+      } catch (err) {
+        clearInterval(timer)
+        setState({ loading: false, error: (err instanceof Error ? err.message : '未知错误'), result: null })
+        break
+      }
+    }
+    const rows = await fetchHistory()
+    setHistory(rows.map(toEntry))
+  }, [])
     setState({ loading: true, error: null, result: null })
     setStage(0)
     const timer = setInterval(() => { setStage((s) => Math.min(s + 1, 3)) }, 3000)
