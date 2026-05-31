@@ -69,7 +69,7 @@ class AIRreviewer:
         self.api_key = api_key
         self.model = model
         # AI APIs don't need proxy, use direct connection
-        direct_client = httpx.AsyncClient(timeout=60.0)
+        direct_client = httpx.AsyncClient(timeout=120.0, proxy=None)
 
         if model.startswith("claude-"):
             self.provider = "anthropic"
