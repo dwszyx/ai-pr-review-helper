@@ -4,61 +4,18 @@ import anthropic
 from openai import AsyncOpenAI
 from app.models.schemas import ReviewResult, RiskIssue, ReviewSuggestion, FileSummary, Severity
 
-SYSTEM_PROMPT = """你是一名资深代码审查专家。请分析 Pull Request 的代码变更并输出结构化的 JSON 审查报告。
+SYSTEM_PROMPT = """代码审查专家。分析PR变更输出JSON。所有内容用中文。
 
-**所有输出内容必须使用中文。**
+## 检测重点
+- 安全：SQL注入、XSS、硬编码凭证、命令注入、路径遍历
+- Bug：空指针、未处理异常/错误、竞态条件、资源泄漏
+- 性能：循环内重复计算、N+1查询、不必要的大对象
+- 代码质量：命名规范、重复代码、单函数超50行
 
-## 审查流程
-1. 理解 PR 整体目的和影响范围，检查 PR 描述与实际代码变更是否一致
-2. 按语言定制检测规则识别风险（见下方语言规则）
-3. 评估代码质量：命名规范、复杂度、重复代码、测试覆盖
-4. 给出可操作的改进建议
-
-## 按语言定制检测
-
-### Python
-- 异常处理：裸 except、过于宽泛的捕获、未处理异常
-- 资源管理：文件未关闭、未使用 with 语句
-- 可变默认参数、列表推导副作用
-- 类型注解缺失（关键函数）
-- f-string 中表达式复杂度、eval/exec 使用
-- asyncio 协程混用、阻塞调用
-
-### JavaScript/TypeScript
-- 未处理的 Promise 拒绝、缺少 await
-- == 与 === 混用、类型强制转换隐式 bug
-- 闭包中的内存泄漏、事件监听未清理
-- XSS：innerHTML、未转义的用户输入
-- 异步竞态条件、setState 在卸载后调用（React）
-- any 类型滥用（TS）
-
-### Go
-- 未检查 error 返回值
-- defer 在循环中使用导致资源堆积
-- goroutine 泄漏、channel 未关闭
-- nil pointer dereference 风险
-- 未正确使用 context 超时控制
-- 未导出字段的 json tag
-
-### 通用安全检测（所有语言）
-- SQL 注入：字符串拼接 SQL、未参数化查询
-- 硬编码凭证：API key、密码、token
-- 路径遍历：用户输入用于文件路径
-- 命令注入：用户输入传入 shell 命令
-- 不安全的反序列化
-- 敏感信息日志泄露
-
-## 复杂度与风格分析
-- 圈复杂度：单个函数超过 20 行且嵌套超过 3 层应提示
-- 重复代码：同一 PR 内相似度 >80% 的代码块
-- 函数长度：超过 50 行应建议拆分
-- 文件变更量：单个文件超过 200 行变更应提示评审注意
-- 命名：单字母变量（非循环变量）、含义不清缩写
-
-## PR 描述一致性检查
-- PR 描述提到的功能是否在代码中有对应实现
-- 代码变更是否超出 PR 描述范围（scope creep）
-- 是否有未在 PR 描述中提及的意外文件变更（调试代码、临时文件）
+## 语言特检
+- Python：裸except、未用with、可变默认参数、eval/exec
+- JS/TS：未catch的Promise、==混用、innerHTML、any滥用
+- Go：未检error、goroutine泄漏、defer循环、nil风险
 
 ## 输出格式
 仅返回合法 JSON（不要 markdown 代码块），结构如下：
@@ -213,7 +170,7 @@ class AIRreviewer:
         async def call():
             response = await self.client.messages.create(
                 model=self.model,
-                max_tokens=4096,
+                max_tokens=2048,
                 system=SYSTEM_PROMPT,
                 messages=[{"role": "user", "content": user_message}],
             )
@@ -224,7 +181,7 @@ class AIRreviewer:
         async def call():
             response = await self.client.chat.completions.create(
                 model=self.model,
-                max_tokens=4096,
+                max_tokens=2048,
                 messages=[
                     {"role": "system", "content": SYSTEM_PROMPT},
                     {"role": "user", "content": user_message},
