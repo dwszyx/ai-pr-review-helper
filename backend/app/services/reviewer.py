@@ -170,7 +170,7 @@ class AIRreviewer:
         async def call():
             response = await self.client.messages.create(
                 model=self.model,
-                max_tokens=2048,
+                max_tokens=4096,
                 system=SYSTEM_PROMPT,
                 messages=[{"role": "user", "content": user_message}],
             )
@@ -181,7 +181,7 @@ class AIRreviewer:
         async def call():
             response = await self.client.chat.completions.create(
                 model=self.model,
-                max_tokens=2048,
+                max_tokens=4096,
                 messages=[
                     {"role": "system", "content": SYSTEM_PROMPT},
                     {"role": "user", "content": user_message},
