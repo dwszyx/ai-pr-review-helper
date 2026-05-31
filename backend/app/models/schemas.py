@@ -22,27 +22,27 @@ class RiskIssue(BaseModel):
     file: str
     line_start: Optional[int] = None
     line_end: Optional[int] = None
-    severity: Severity
-    category: str
-    title: str
-    description: str
-    suggestion: str
+    severity: Severity = "info"
+    category: str = "logic"
+    title: str = ""
+    description: str = ""
+    suggestion: str = ""
     code_snippet: Optional[str] = None
 
 
 class ReviewSuggestion(BaseModel):
     file: str
     line: Optional[int] = None
-    category: str
-    description: str
-    suggestion: str
-    severity: Severity
+    category: str = "optimization"
+    description: str = ""
+    suggestion: str = ""
+    severity: Severity = "medium"
 
 
 class FileSummary(BaseModel):
     file: str
-    changes: str
-    risk_level: Severity
+    changes: str = ""
+    risk_level: Severity = "low"
     patch: Optional[str] = None
 
 
