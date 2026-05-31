@@ -28,9 +28,6 @@ export default function Dashboard({ username }: { username: string }) {
 
   useEffect(() => { fetchHistory().then((rows) => setHistory(rows.map(toEntry))).catch(() => {}) }, [])
 
-  const [stage, setStage] = useState(0)
-  const stages = ['正在获取 PR 信息...', '正在读取代码变更...', 'AI 正在分析代码...', '正在生成审查报告...']
-
   const [severityFilter, setSeverityFilter] = useState<string>('all')
 
   const [batchDone, setBatchDone] = useState<string[]>([])
@@ -39,11 +36,8 @@ export default function Dashboard({ username }: { username: string }) {
     setState({ loading: true, error: null, result: null })
     const done: string[] = []
     for (let i = 0; i < reqs.length; i++) {
-      setStage(0)
-      const timer = setInterval(() => { setStage((s) => Math.min(s + 1, 3)) }, 3000)
       try {
         const result: ReviewResult = await submitReview(reqs[i])
-        clearInterval(timer)
         await saveHistoryToDB({
           pr_url: result.pr_url, pr_title: result.pr_title, repo: result.repo,
           model: result.model, summary: result.summary, additions: result.additions,
@@ -56,7 +50,6 @@ export default function Dashboard({ username }: { username: string }) {
         setHistory(rows.map(toEntry))
         setState({ loading: i < reqs.length - 1, error: null, result })
       } catch (err) {
-        clearInterval(timer)
         setState({ loading: false, error: (err instanceof Error ? err.message : '未知错误'), result: null })
         break
       }
@@ -66,11 +59,8 @@ export default function Dashboard({ username }: { username: string }) {
 
   const handleSubmit = useCallback(async (req: ReviewRequest) => {
     setState({ loading: true, error: null, result: null })
-    setStage(0)
-    const timer = setInterval(() => { setStage((s) => Math.min(s + 1, 3)) }, 3000)
     try {
       const result: ReviewResult = await submitReview(req)
-      clearInterval(timer)
       setState({ loading: false, error: null, result })
       await saveHistoryToDB({
         pr_url: result.pr_url, pr_title: result.pr_title, repo: result.repo,
@@ -159,23 +149,16 @@ export default function Dashboard({ username }: { username: string }) {
           {batchDone.length > 0 && (
             <div className="bg-gray-900 border border-gray-800 rounded-xl p-4">
               <p className="text-sm text-gray-400 mb-2">已完成 {batchDone.length} 个审查：</p>
-              {batchDone.map((t, i) => (
-                <p key={i} className="text-xs text-green-400">✓ {t}</p>
-              ))}
+              {batchDone.map((t, i) => (<p key={i} className="text-xs text-green-400">✓ {t}</p>))}
             </div>
           )}
-          <div className="bg-gray-900 border border-gray-800 rounded-xl p-8">
-          <div className="flex items-center gap-4 mb-6">
+          <div className="bg-gray-900 border border-gray-800 rounded-xl p-8 flex items-center gap-4">
             <div className="w-10 h-10 border-4 border-purple-500/30 border-t-purple-400 rounded-full animate-spin shrink-0" />
-            <p className="text-gray-300 text-lg">{stages[stage]}</p>
+            <div>
+              <p className="text-gray-300">AI 正在分析代码变更...</p>
+              <p className="text-xs text-gray-500 mt-1">模型处理中，通常需要 10-30 秒</p>
+            </div>
           </div>
-          <div className="w-full bg-gray-800 rounded-full h-2 mb-4">
-            <div className="h-2 rounded-full bg-gradient-to-r from-purple-500 to-blue-400 transition-all duration-700" style={{ width: `${(stage + 1) * 25}%` }} />
-          </div>
-          <div className="flex justify-between text-xs text-gray-500">
-            {stages.map((s, i) => (<span key={i} className={i <= stage ? 'text-purple-400' : ''}>{s}</span>))}
-          </div>
-        </div>
         </div>
       )}
 
