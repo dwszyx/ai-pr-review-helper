@@ -118,7 +118,7 @@ export default function PRInput({ onSubmit, onBatchSubmit, loading, username }: 
               <button type="button" onClick={() => setShowUrlDropdown(!showUrlDropdown)}
                 className="text-xs text-gray-400 hover:text-gray-200">▼ 历史记录 ({savedUrls.length})</button>
               {showUrlDropdown && (
-                <div className="absolute z-20 mt-1 w-full bg-gray-800 border border-gray-700 rounded-lg shadow-xl overflow-hidden max-h-40 overflow-y-auto">
+                <div className="absolute z-20 mt-1 w-full bg-gray-800 border border-gray-700 rounded-lg shadow-xl overflow-hidden max-h-40 overflow-y-auto custom-scrollbar">
                   {savedUrls.map((item) => (
                     <div key={item.url} className="flex items-center hover:bg-gray-700/50">
                       <button type="button"

@@ -54,7 +54,7 @@ export default function DiffViewer({ files, risks, suggestions }: Props) {
 
         <div className="flex flex-col md:flex-row">
           {/* AI Issues - show first on mobile */}
-          <div className="md:hidden w-full border-b border-gray-800 p-3 max-h-40 overflow-y-auto">
+          <div className="md:hidden w-full border-b border-gray-800 p-3 max-h-40 overflow-y-auto custom-scrollbar">
             {(fileIssues.risks.length > 0 || fileIssues.suggestions.length > 0) ? (
               <div className="space-y-2">
                 {fileIssues.risks.map((risk, i) => (
@@ -67,7 +67,7 @@ export default function DiffViewer({ files, risks, suggestions }: Props) {
             ) : (<p className="text-xs text-gray-500">无 AI 标注</p>)}
           </div>
 
-          <div className="flex-1 min-w-0 font-mono text-sm leading-6 overflow-auto max-h-96 sm:max-h-[500px] bg-gray-950 overscroll-contain">
+          <div className="flex-1 min-w-0 font-mono text-sm leading-6 overflow-auto max-h-96 sm:max-h-[500px] bg-gray-950 overscroll-contain custom-scrollbar">
             {diffLines.length === 0 ? (
               <div className="h-[200px] flex items-center justify-center text-gray-500 text-sm">无变更内容</div>
             ) : (
@@ -87,7 +87,7 @@ export default function DiffViewer({ files, risks, suggestions }: Props) {
             )}
           </div>
 
-          <div className="hidden md:block w-80 shrink-0 border-l border-gray-800 p-4 overflow-y-auto max-h-[500px]">
+          <div className="hidden md:block w-80 shrink-0 border-l border-gray-800 p-4 overflow-y-auto max-h-[500px] custom-scrollbar">
             {(fileIssues.risks.length > 0 || fileIssues.suggestions.length > 0) ? (
               <div className="space-y-3">
                 {fileIssues.risks.map((risk, i) => (
