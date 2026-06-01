@@ -55,6 +55,8 @@ async def review_pr(request: ReviewRequest, user: dict = Depends(get_current_use
         except ValueError as e:
             raise HTTPException(status_code=400, detail=str(e))
         except Exception as e:
+            import traceback
+            traceback.print_exc()
             raise HTTPException(status_code=500, detail=f"Review failed: {str(e)}")
         finally:
             await gh.close()
