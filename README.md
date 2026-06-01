@@ -150,7 +150,7 @@ docker compose up -d
 
 ## Demo 视频
 
-[Demo 视频 - B站](https://www.bilibili.com/video/BV122Vn6BEqW/)
+https://www.bilibili.com/video/BV122Vn6BEqW/
 
 ## 开源协议
 
